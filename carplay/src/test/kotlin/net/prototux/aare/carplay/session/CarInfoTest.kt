@@ -1,6 +1,7 @@
 package net.prototux.aare.carplay.session
 
 import org.junit.Assert.assertArrayEquals
+import net.prototux.aare.link.Sides
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -38,5 +39,14 @@ class CarInfoTest {
         assertNull(car.cluster); assertNull(car.night); assertNull(car.limited)
         assertFalse(car.hevc); assertFalse(car.wantsVideoStats); assertEquals("", car.name)
         assertNull(info().screen)
+    }
+
+    @Test
+    fun whatTheCarCoversItself() {
+        fun covered(panelHeight: Int, top: Int, id: String = "a") = info("displays" to listOf(mapOf("uuid" to "a", "widthPixels" to 800, "heightPixels" to 1280)),
+            "displayPanels" to listOf(mapOf("widthPixels" to 800, "heightPixels" to panelHeight, "initialVideoStreams" to listOf(mapOf("uuid" to id, "originXPixels" to 0, "originYPixels" to top))))).screen!!.covered
+        assertEquals(Sides(0, 224, 0, 0), covered(1280, 224))
+        assertNull("it has room further down", covered(1504, 224))
+        assertNull(covered(1280, 0)); assertNull("that can't be", covered(1280, 1200)); assertNull("another screen's", covered(1280, 224, "b"))
     }
 }

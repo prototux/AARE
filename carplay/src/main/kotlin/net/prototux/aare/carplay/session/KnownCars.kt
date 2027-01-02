@@ -19,6 +19,15 @@ enum class AccessoryStart {
 internal fun featuresFor(version: String?): List<String> = if (version?.startsWith(NO_FEATURES) == true) emptyList() else listOf("viewAreas", "uiContext", CLUSTER_SCREEN)
 
 private const val NO_FEATURES = "475."
+
+/**
+ * It stays black with H.264, and doesn't say that it wants something else: the screen of a motorcycle. It goes by its
+ * [names], as a car's screen with the very same receiver shows H.264 and nobody knows whether it would show this.
+ */
+internal fun showsOnlyH265(receiver: String, vararg names: String): Boolean =
+    receiver.startsWith(NO_FEATURES) && names.any { name -> MOTORCYCLES.any { name.contains(it, ignoreCase = true) } }
+
+private val MOTORCYCLES = listOf("cfmoto", "motorcycle", "chuangrui")
 /** On in both, the phone may draw on the instrument cluster too. */
 internal const val CLUSTER_SCREEN = "altScreen"
 

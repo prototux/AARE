@@ -5,6 +5,7 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
@@ -35,6 +36,7 @@ import net.prototux.aare.link.CarTouch
 import net.prototux.aare.link.FocusRequest
 import net.prototux.aare.link.LinkEnd
 import net.prototux.aare.link.LinkStage
+import net.prototux.aare.link.Sides
 import net.prototux.aare.link.SoundStream
 import net.prototux.aare.link.VideoCodecKind
 import net.prototux.aare.link.VideoOffer
@@ -48,12 +50,16 @@ import org.junit.Test
 
 /** As the app sees it: only the common interface, over real connections to the made-up car. */
 class CarPlayLinkTest {
-    private val server = CarServer()
+    /** The heads of what came for the screen. */
+    private val heads = CopyOnWriteArrayList<ByteArray>()
+    private val server = CarServer(onScreen = { head, _ -> heads += head })
     private val heard = LinkedBlockingQueue<String>()
     /** The app's own, which its listeners need. */
     private val appLock = ReentrantLock()
     private var car: CarIntroduction? = null
     private lateinit var offer: CarOffer
+    private var videoOffers = emptyList<VideoOffer>()
+    private var canH265 = true
     private lateinit var end: LinkEnd
 
     private fun hears(what: String) = appLock.withLock { heard += what }
@@ -65,7 +71,7 @@ class CarPlayLinkTest {
             override fun onVideoFocus(projected: Boolean) = hears("shown $projected")
             override fun onKeyFrameNeeded() = hears("key frame")
         }
-        override fun pickVideoCodec(offers: List<VideoOffer>) = VideoCodecKind.H264
+        override fun pickVideoCodec(offers: List<VideoOffer>): VideoCodecKind { videoOffers = offers; return if (canH265) offers.first().codec!! else VideoCodecKind.H264 }
         override fun cluster() = object : CarScreenListener {
             override fun chooseOffer(offers: List<VideoOffer>, preferred: List<Int>) = 0
             override fun onVideoStart(offer: VideoOffer) = hears("cluster ${offer.width}x${offer.height}")
@@ -116,6 +122,43 @@ class CarPlayLinkTest {
     private fun run() { link.start(); expect("remembered", "video 1280x480", "shown true", "speaker MEDIA", "running") }
     private fun modes(transfer: Int, resource: Int) = server.act { asks("changeModes", mapOf("resources" to listOf(mapOf("resourceID" to resource, "transferType" to transfer)))) }
     private val picture = byteArrayOf(0, 0, 0, 1, 0x65, 1, 2, 3)
+
+    private fun motorcycle() {
+        server.car.info = server.car.info + mapOf("sourceVersion" to "475.8.2", "manufacturer" to "GUANGZHOU CHUANGRUI",
+            "displayPanels" to listOf(mapOf("widthPixels" to 1280, "heightPixels" to 480, "initialVideoStreams" to listOf(mapOf("uuid" to "main", "originYPixels" to 84)))))
+        run()
+    }
+
+    @Test
+    fun aMotorcyclesScreen() {
+        motorcycle()
+        assertEquals(listOf(VideoCodecKind.H265, VideoCodecKind.H264), videoOffers.map { it.codec })
+        assertEquals("its instruments", Sides(0, 84, 0, 0), videoOffers.first().area.insets)
+        val screen = offer.screen!!
+        fun bytes(hex: String) = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val sets = bytes("0000000140010c01ffff016000000300900000030000030078928090" + "00000001420101016000000300900000030000030078a00642005016592a4932bc05a02000000300200000030141" + "000000014401c172b46240")
+        val whole = bytes("000000012801af11")
+        fun marks() = heads.filter { it[4].toInt() != 2 }.map { h -> (4..7).joinToString("") { "%02x".format(h[it]) } }
+        screen.sendCodecConfig(sets, 0, sets.size)
+        fun send(data: ByteArray) { val sent = marks().size; screen.sendFrame(data, 0, data.size, 0, keyFrame = true) {}; until("a picture") { marks().size > sent && marks().last().startsWith("00") } }
+        send(whole); send(whole)
+        assertEquals("described once", listOf("01001e01", "00100000", "00000000"), marks())
+        server.act { asks("forceKeyFrame") }
+        expect("key frame")
+        send(whole)
+        assertEquals("and again when it asks", listOf("01001e01", "00100000"), marks().drop(3))
+    }
+
+    @Test
+    fun aMotorcycleAndAPhoneWithoutH265() {
+        canH265 = false
+        motorcycle()
+        val sets = byteArrayOf(0, 0, 0, 1, 0x67, 1, 2, 3, 0, 0, 0, 1, 0x68, 4)
+        offer.screen!!.sendCodecConfig(sets, 0, sets.size)
+        offer.screen!!.sendFrame(picture, 0, picture.size, 0, keyFrame = true) {}
+        until("a picture") { 0 in server.screen }
+        assertEquals("as for any other car", 4, heads.first { it[4].toInt() == 1 }[6].toInt())
+    }
 
     @Test
     fun aDrive() {

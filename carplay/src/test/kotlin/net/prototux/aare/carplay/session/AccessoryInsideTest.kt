@@ -122,6 +122,8 @@ class AccessoryInsideTest {
         assertEquals(SessionHabits(accessory = AccessoryStart.CAR_ONLY, controlsAreOn = true), habits("", "475.8"))
         assertTrue(habits("BMW Group", "280.33.8").beginsOnce); assertFalse(habits("BMW Group", "365.10").beginsOnce)
         assertEquals(SessionHabits(), habits("Maker", "320.17", "Gemini")); assertEquals(SessionHabits(), SessionHabits().of(CarInfo.of(Dict(SessionCar.INFO))))
+        assertTrue(showsOnlyH265("475.8.2", "", "CFMOTO-AB12CD")); assertTrue(showsOnlyH265("475.8.2", "GUANGZHOU CHUANGRUI"))
+        assertFalse("another screen with that receiver shows H.264", showsOnlyH265("475.8.2", "CarLetter", "CarPlay")); assertFalse(showsOnlyH265("320.17", "CFMOTO"))
         assertEquals("what the app knows stays", false, SessionHabits(microphone = false).of(CarInfo.of(Dict(mapOf("manufacturer" to "Audi")))).microphone)
     }
 }

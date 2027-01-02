@@ -131,7 +131,7 @@ internal class CarPlayConnection(
             lock.withLock {
                 if (ended) return@withLock
                 val screen = ScreenSender(socket, messages, display.width, display.height, car?.wantsVideoStats ?: false,
-                    onKeyFrameNeeded = { wish { if (!ended) listener.onKeyFrameNeeded(cluster = display.cluster) } }, onLost = onLost(display))
+                    onKeyFrameNeeded = { wish { if (!ended) listener.onKeyFrameNeeded(cluster = display.cluster) } }, onLost = onLost(display), covered = display.covered)
                 open += Closeable(screen::close)
                 screen.start()
                 listener.onScreen(display, screen)

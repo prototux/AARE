@@ -1,6 +1,7 @@
 package net.prototux.aare.carplay.session
 
 import net.prototux.aare.carplay.sound.CarSoundOffer
+import net.prototux.aare.link.Sides
 
 /** One of the car's screens. */
 internal class CarDisplay(
@@ -14,6 +15,8 @@ internal class CarDisplay(
     val fps: Int,
     /** The instrument cluster's, not the main one. */
     val cluster: Boolean,
+    /** What the car covers of the picture with something of its own, such as a motorcycle's instruments. */
+    val covered: Sides? = null,
 )
 
 /** One of the car's input devices: [descriptor] says what its reports mean. */
@@ -46,7 +49,7 @@ internal class CarInfo(
         private const val CLUSTER = 111
 
         fun of(answer: Dict) = CarInfo(
-            displays = answer.dicts("displays").mapNotNull(::display),
+            displays = answer.dicts("displays").mapNotNull { display(it, answer.dicts("displayPanels")) },
             inputs = answer.dicts("hidDevices").mapNotNull { d ->
                 d.bytes("hidDescriptor")?.let { CarInputDevice(d.raw("uuid"), d.raw("displayUUID"), d.string("name").orEmpty(), it) }
             },
@@ -65,7 +68,7 @@ internal class CarInfo(
         )
 
         /** Null for one without a size: nothing can be drawn for it. */
-        private fun display(d: Dict): CarDisplay? {
+        private fun display(d: Dict, panels: List<Dict>): CarDisplay? {
             val width = d.int("widthPixels")?.takeIf { it in SIZES } ?: return null
             val height = d.int("heightPixels")?.takeIf { it in SIZES } ?: return null
             return CarDisplay(
@@ -73,7 +76,20 @@ internal class CarInfo(
                 widthMm = d.int("widthPhysical")?.takeIf { it > 0 }, heightMm = d.int("heightPhysical")?.takeIf { it > 0 },
                 fps = d.int("maxFPS")?.takeIf { it > 0 } ?: 30,
                 cluster = d.int("type") == CLUSTER || d.string("name").orEmpty().contains("cluster", ignoreCase = true),
+                covered = panels.firstNotNullOfOrNull { covered(it, d.raw("uuid"), width, height) },
             )
+        }
+
+        /**
+         * A panel says where on it a picture starts. Only when the picture is as large as the whole panel does
+         * starting further in mean that the car covers that much of it: a smaller one simply stands there.
+         */
+        private fun covered(panel: Dict, id: Any?, width: Int, height: Int): Sides? {
+            val stream = panel.dicts("initialVideoStreams").firstOrNull { it.raw("uuid") == id } ?: return null
+            if (panel.int("widthPixels") != width || panel.int("heightPixels") != height) return null
+            val left = stream.int("originXPixels") ?: 0
+            val top = stream.int("originYPixels") ?: 0
+            return Sides(left, top, 0, 0).takeIf { left in 0..width / 2 && top in 0..height / 2 && left + top > 0 }
         }
 
         private val SIZES = 1..8192
