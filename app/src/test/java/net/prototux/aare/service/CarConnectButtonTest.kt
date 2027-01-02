@@ -43,6 +43,7 @@ class CarConnectButtonTest {
 
     private fun sessionEnds() {
         service.running = null
+        if (button.restarts()) done += "reconnect"
         button.onSessionEnded()
     }
 
@@ -65,10 +66,17 @@ class CarConnectButtonTest {
         setup.link.ended()
         assertEquals(listOf("end session"), done)
         sessionEnds()
-        assertEquals(listOf("end session", "connect $car"), done)
-        // Once: what ends later connects nothing.
-        button.onSessionEnded()
-        assertEquals(2, done.size)
+        assertEquals(listOf("end session", "reconnect"), done)
+        assertFalse("once: what ends later reconnects nothing", button.restarts())
+    }
+
+    @Test fun aCarThatEndsTheSessionItselfAfterAskingIsReconnectedOnce() {
+        val setup = FakeSetupLink()
+        sessionOver(setup)
+        setup.asks(null)
+        sessionEnds()
+        setup.link.ended()
+        assertEquals(listOf("reconnect"), done)
     }
 
     @Test fun whileTheCarShowsAareNothingHappens() {
@@ -138,7 +146,7 @@ class CarConnectButtonTest {
         setup.link.ended()
         button.letGo()
         sessionEnds()
-        assertEquals(listOf("end session"), done)
+        assertEquals("nothing reconnects", listOf("end session"), done)
     }
 
     @Test fun aDisconnectWhileTheSessionStartsAfreshConnectsNothing() {
@@ -148,7 +156,7 @@ class CarConnectButtonTest {
         button.disconnected()
         sessionEnds()
         setup.link.ended()
-        assertFalse(done.any { it.startsWith("connect") })
+        assertFalse(done.any { "connect $car" in it || it == "reconnect" })
         assertFalse(button.waiting)
     }
 

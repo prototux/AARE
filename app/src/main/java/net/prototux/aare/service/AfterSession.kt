@@ -31,7 +31,7 @@ internal class AfterSession(
         notifications.showOngoing(context.getString(R.string.notif_status_not_connected))
         // After a drive is when a phone without the app open learns its certificate is about to expire.
         CertificateUpdates.refresh(context)
-        reconnects.onSessionEnded(end, phoneRefused)
+        reconnects.onSessionEnded(end, phoneRefused, restart = button.restarts())
         // Not before a reconnect series holds its own: the phone could fall asleep in between.
         awake.releaseSession()
         usb.onSessionEnded(session, untrusted = end.untrusted != null, reconnectingWirelessly = reconnects.running)

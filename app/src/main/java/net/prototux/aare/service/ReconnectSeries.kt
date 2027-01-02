@@ -38,12 +38,17 @@ internal class ReconnectSeries(
         if (kind.watchesBluetooth(peerKey, BluetoothAdapter::checkBluetoothAddress)) bluetooth.start(peerKey) else bluetooth.stop()
     }
 
-    /** After a session, whatever it ran over. [phoneRefused]: the head unit turned the phone's certificate down, which another try won't change. */
-    fun onSessionEnded(end: LinkEnd, phoneRefused: Boolean) {
+    /**
+     * After a session, whatever it ran over. [phoneRefused]: the head unit turned the phone's certificate
+     * down, which another try won't change. [restart]: the car asked to start again ([CarConnectButton]),
+     * and AARE ended the session for it. The usual wait is right for that too: some cars ask while they
+     * restart their own Bluetooth, which ends the series here and starts AARE once it's back (#421).
+     */
+    fun onSessionEnded(end: LinkEnd, phoneRefused: Boolean, restart: Boolean) {
         val address = bluetooth.address ?: return
         used = WirelessReconnect.usedAfter(SystemClock.elapsedRealtime() - current.startedAt,
             onCarScreen = end.during == LinkStage.RUNNING, used = used)
-        val dropped = WirelessReconnect.linkDropped(end.error, goodbye = end.carSaidGoodbye, refused = end.carRefused || phoneRefused)
+        val dropped = restart || WirelessReconnect.linkDropped(end.error, goodbye = end.carSaidGoodbye, refused = end.carRefused || phoneRefused)
         if (dropped && used == 0) droppedAt = SystemClock.elapsedRealtime()
         if (wanted(address, dropped)) start(address) else if (!running) finish(null)
     }

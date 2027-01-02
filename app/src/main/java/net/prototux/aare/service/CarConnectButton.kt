@@ -5,7 +5,7 @@ import net.prototux.aare.transport.wireless.SetupLink
 
 /**
  * The car's own connect button (#537): the car asks the phone to start over the [SetupLink] of the
- * session. During one whose picture isn't shown, the session starts afresh. After a Disconnect on
+ * session. During one whose picture isn't shown, the session ends and is reconnected. After a Disconnect on
  * the phone the link is kept for it while the car is near, until AARE is stopped or something
  * connects. Which requests are taken is [CarStart]'s. Main thread.
  */
@@ -35,7 +35,9 @@ internal class CarConnectButton(private val service: Service, private val clock:
     private var address = ""
     private var disconnectedAt = 0L
     private var takenAt: Long? = null
-    /** A request was taken: connect to this car once what runs has ended. */
+    /** A request was taken during the session, which ends for it. */
+    private var restarting = false
+    /** One was taken after a Disconnect: the car to connect to once its old link is gone. */
     private var next: String? = null
 
     /** The link of a session that was disconnected on the phone is still there: the service stays for it. */
@@ -46,6 +48,7 @@ internal class CarConnectButton(private val service: Service, private val clock:
         if (setup == null || setup.gone || service.session?.peerKey != address) return
         link = setup
         this.address = address
+        restarting = false
         setup.onStartRequest = { reason -> service.onMain { if (link === setup) asked(setup, reason) } }
         setup.onGone = { service.onMain { if (link === setup) onGone() } }
     }
@@ -60,9 +63,9 @@ internal class CarConnectButton(private val service: Service, private val clock:
         }
         val asks = "wireless: the car asks to start (${WppStartReason.name(reason)})"
         if (refused != null) { service.note("$asks, ignored: $refused"); return }
-        service.note("$asks: " + if (waiting) "connecting" else "ending the session and connecting again")
+        service.note("$asks: " + if (waiting) "connecting" else "ending the session to connect again")
         takenAt = clock()
-        next = address
+        if (waiting) next = address else restarting = true
         setup.acceptStart()
     }
 
@@ -70,14 +73,19 @@ internal class CarConnectButton(private val service: Service, private val clock:
         val waited = waiting
         drop()
         when {
-            next != null -> if (service.session != null) service.endSession() else connectNext()
-            waited && service.session == null -> {
+            restarting -> if (service.session != null) service.endSession()
+            service.session != null -> return
+            next != null -> connectNext()
+            waited -> {
                 service.note("wireless: the car is gone, no longer waiting for its connect button")
                 service.showWaiting(false)
                 service.waitedEnough()
             }
         }
     }
+
+    /** Asked once at a session's end: whether the car wanted it to start again, so that it's reconnected like a dropped link. */
+    fun restarts(): Boolean = restarting.also { restarting = false }
 
     /** After a session, once everything else about its end is settled. */
     fun onSessionEnded() {
@@ -92,6 +100,7 @@ internal class CarConnectButton(private val service: Service, private val clock:
 
     /** The user disconnects on the phone, and the session is about to end for it. */
     fun disconnected() {
+        restarting = false
         next = null
         disconnectedAt = clock()
         val kept = link?.takeIf { service.session != null && it.keep() } ?: return
@@ -101,6 +110,7 @@ internal class CarConnectButton(private val service: Service, private val clock:
 
     /** Nothing waits for the button any more: AARE is stopped, wireless is off, or something connects. */
     fun letGo() {
+        restarting = false
         next = null
         val kept = link?.takeIf { it.kept }
         drop()
