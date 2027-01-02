@@ -429,8 +429,11 @@ internal fun VisualizerCard(state: CarUiState, actions: CarActions, modifier: Mo
 @Composable
 internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier) {
     val miles = usesMiles()
-    fun dist(km: Float) = if (miles) "%.0f mi".format(km * 0.621371f) else "%.0f km".format(km)
-    fun temp(c: Float) = if (miles) "%.0f °F".format(c * 9 / 5 + 32) else "%.0f °C".format(c)
+    val distance = stringResource(if (miles) R.string.unit_mi else R.string.unit_km)
+    val degrees = stringResource(if (miles) R.string.unit_fahrenheit else R.string.unit_celsius)
+    val pressure = stringResource(if (miles) R.string.unit_psi else R.string.unit_kpa)
+    fun dist(km: Float) = "%.0f %s".format(if (miles) km * 0.621371f else km, distance)
+    fun temp(c: Float) = "%.0f %s".format(if (miles) c * 9 / 5 + 32 else c, degrees)
     val rows = buildList {
         car.fuel?.value?.let { f ->
             listOfNotNull(f.levelPercent?.let { "$it%" }, f.rangeKm?.let { dist(it.toFloat()) }).joinToString(" · ").takeIf { it.isNotEmpty() }
@@ -442,7 +445,7 @@ internal fun VehicleCard(car: CarData.State, modifier: Modifier) = Card(modifier
         car.hvac?.value?.currentC?.let { add(stringResource(R.string.car_data_climate) to temp(it)) }
         car.gearName?.let { add(stringResource(R.string.car_data_gear) to it) }
         car.tirePressuresKpa?.value?.let { t ->
-            add(stringResource(R.string.car_data_tyres) to t.joinToString(" · ") { if (miles) "%.0f".format(it * 0.145038f) else "%.0f".format(it) } + if (miles) " psi" else " kPa")
+            add(stringResource(R.string.car_data_tyres) to t.joinToString(" · ") { if (miles) "%.0f".format(it * 0.145038f) else "%.0f".format(it) } + " $pressure")
         }
         car.doors?.value?.let { d ->
             val open = d.hoodOpen == true || d.trunkOpen == true || d.doorsOpen.any { it }

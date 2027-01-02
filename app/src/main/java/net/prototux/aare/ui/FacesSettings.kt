@@ -75,6 +75,7 @@ internal fun FacesSettings(settings: Settings) {
     val own by FaceStore.own.collectAsState()
     var clock by remember { mutableStateOf(settings.dashboard.clockFace) }
     var opened by remember { mutableStateOf<Face?>(null) }
+    val undo = LocalUndoOffer.current
 
     val import = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         scope.launch {
@@ -129,8 +130,14 @@ internal fun FacesSettings(settings: Settings) {
             dismissButton = {
                 TextButton(onClick = {
                     opened = null
-                    settings.dashboard.dashboardCards = (DashCard.parse(settings.dashboard.dashboardCards) - FaceCard(face.id)).ifEmpty { listOf(DashCard.MAP) }.map(DashItem::id)
+                    val before = DashCard.parse(settings.dashboard.dashboardCards)
+                    settings.dashboard.dashboardCards = (before - FaceCard(face.id)).ifEmpty { listOf(DashCard.MAP) }.map(DashItem::id)
                     scope.launch { FaceStore.delete(ctx, face.id) }
+                    undo?.show(ctx.getString(R.string.undo_deleted, face.name)) {
+                        scope.launch { FaceStore.restore(ctx, face) }
+                        val at = before.indexOf(FaceCard(face.id))
+                        if (at >= 0) settings.dashboard.dashboardCards = DashCard.parse(settings.dashboard.dashboardCards).withBack(FaceCard(face.id), at).map(DashItem::id)
+                    }
                 }) { Text(stringResource(R.string.home_delete), color = MaterialTheme.colorScheme.error) }
             },
         )

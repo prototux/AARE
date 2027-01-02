@@ -46,6 +46,7 @@ fun TouchCalibrationCard() {
     // Saved calibrations change when one is saved or forgotten: re-read on each state change.
     var forgotten by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
+    val undo = LocalUndoOffer.current
     val known = remember(context) { KnownHeadUnits(context) }
     val saved = remember(state, forgotten) { known.calibrated().entries.sortedBy { it.value } }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp)) {
@@ -59,7 +60,13 @@ fun TouchCalibrationCard() {
                 saved.forEach { (address, car) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.calibration_saved_for, car), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { known.setCalibration(address, null, car); forgotten++ }) { Text(stringResource(R.string.calibration_forget)) }
+                        TextButton(onClick = {
+                            val gone = known.calibration(address)
+                            known.setCalibration(address, null, car); forgotten++
+                            undo?.show(context.getString(R.string.undo_deleted, "${context.getString(R.string.calibration_title)}, $car")) {
+                                known.setCalibration(address, gone, car); forgotten++
+                            }
+                        }) { Text(stringResource(R.string.calibration_forget)) }
                     }
                 }
             }
@@ -92,7 +99,10 @@ fun TouchCalibrationCard() {
                     CalState.Outcome.DRIVING -> R.string.calibration_result_driving
                     CalState.Outcome.RESET -> R.string.calibration_result_reset
                 }))
-                Buttons { Button(onClick = { CalibrationHub.dismiss() }) { Text(stringResource(android.R.string.ok)) } }
+                Buttons {
+                    Button(onClick = { CalibrationHub.dismiss() }) { Text(stringResource(android.R.string.ok)) }
+                    if (s.outcome == CalState.Outcome.RESET) OutlinedButton(onClick = { CalibrationHub.undoReset() }) { Text(stringResource(R.string.notif_undo)) }
+                }
             }
         }
     }

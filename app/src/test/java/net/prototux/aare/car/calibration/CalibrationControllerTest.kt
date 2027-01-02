@@ -176,6 +176,25 @@ class CalibrationControllerTest {
         assertNull(host.applied)
         ctl.dismiss()
         assertEquals(false, (state as CalState.Ready).saved)
+        ctl.undoReset()
+        assertNull("once dismissed it stays removed", host.applied)
+    }
+
+    @Test
+    fun aResetIsUndoneFromItsResult() {
+        connect()
+        ctl.start(); ctl.setMargins(listOf(0, 0, 0, 0)); ctl.next(); tapTargets()
+        (state as CalState.Verify).point.let { tap(it.first, it.second) }
+        ctl.dismiss()
+        val saved = host.applied!!
+        ctl.resetSaved()
+        assertNull(host.applied)
+        ctl.undoReset()
+        assertEquals(saved, host.applied)
+        assertEquals(true, (state as CalState.Ready).saved)
+        val applied = host.applyCount
+        ctl.undoReset()
+        assertEquals("only once", applied, host.applyCount)
     }
 
     @Test

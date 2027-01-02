@@ -10,6 +10,8 @@ import android.os.Build
 import android.telephony.TelephonyManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -89,23 +91,15 @@ internal fun rememberPhoneStatus(): PhoneStatusInfo? {
     return status
 }
 
-/** Signal bars, Wi-Fi and battery, for the rail under the clock: those [shown] asks for. */
+/** Signal bars, Wi-Fi and battery, for the rail under the clock: those [shown] asks for. The battery goes below where both don't fit. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PhoneStatusIcons(shown: CarChrome = CarChrome.ALL) {
     if (!shown.phoneSignal && !shown.battery) return
     val s = rememberPhoneStatus() ?: return
-    val fg = MaterialTheme.colorScheme.onSurface
-    val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (shown.phoneSignal) {
-            if (s.wifi) Icon(Icons.Rounded.Wifi, stringResource(R.string.phone_status_wifi), tint = fg, modifier = Modifier.size(16.dp))
-            SignalBars(s.signal, fg, dim)
-        }
-        if (shown.battery) {
-            BatteryGauge(s.battery, s.charging, fg, dim)
-            if (s.charging) Icon(Icons.Rounded.Bolt, stringResource(R.string.phone_status_charging), tint = fg, modifier = Modifier.size(14.dp))
-            else Text("${s.battery}", style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
-        }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), itemVerticalAlignment = Alignment.CenterVertically) {
+        if (shown.phoneSignal) NetworkStatusIcons(s)
+        if (shown.battery) BatteryWidget(s)
     }
 }
 
@@ -116,14 +110,14 @@ internal fun NetworkStatusIcons(status: PhoneStatusInfo?) {
     val fg = MaterialTheme.colorScheme.onSurface
     val dim = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (s.wifi) Icon(Icons.Rounded.Wifi, stringResource(R.string.phone_status_wifi), tint = fg, modifier = Modifier.size(16.dp))
+        if (s.wifi) Icon(Icons.Rounded.Wifi, stringResource(R.string.phone_status_wifi), tint = fg, modifier = Modifier.size(20.dp))
         SignalBars(s.signal, fg, dim)
     }
 }
 
 @Composable
 internal fun SignalBars(level: Int?, fg: Color, dim: Color) {
-    Canvas(Modifier.size(16.dp)) {
+    Canvas(Modifier.size(18.dp)) {
         val bar = size.width / 5.5f
         for (i in 0 until 4) {
             val h = size.height * (i + 1) / 4
@@ -141,7 +135,7 @@ internal fun SignalBars(level: Int?, fg: Color, dim: Color) {
 internal fun BatteryGauge(percent: Int, charging: Boolean, fg: Color, dim: Color) {
     val low = !charging && percent <= 15
     val fill = if (low) MaterialTheme.colorScheme.error else fg
-    Canvas(Modifier.size(width = 22.dp, height = 12.dp)) {
+    Canvas(Modifier.size(width = 26.dp, height = 14.dp)) {
         val tip = size.width * 0.08f
         val body = Size(size.width - tip, size.height)
         val stroke = 1.5.dp.toPx()
