@@ -81,6 +81,7 @@ For example, a rule for every Ford head unit by Harman older than protocol 1.4:
 | `skipServices` | list | Services AARE would open that stay closed for this car. |
 | `openServices` | list | Services the car lists that AARE doesn't use, opened anyway; AARE sends nothing on them and ignores what the car sends. |
 | `micSetup` | true/false | Send SETUP on the microphone channel when it opens (default: true). |
+| `voiceSessionForPhoneApps` | true/false | Tell the car that a voice session runs while the phone's own apps use its microphone, as AARE does for car apps (default: false). Try it on a car whose microphone goes silent soon after a phone app starts recording. The car may show its assistant screen or lower its sound meanwhile. |
 | `videoResolutions` | list | The only video resolutions to pick (`"800x480"`…), when the head unit offers one of them. |
 | `pixelAspect` | number | Width over height of one of the car screen's pixels (1.15: wider than tall). The UI is laid out wider (or taller, below 1) and squeezed into the video, so it looks right on the car. Default: 1 (the built-in file sets it for some head units before protocol 1.2). |
 | `reportedPixelAspect` | true/false | Use the pixel aspect the head unit reports (protocol 1.2 on) when `pixelAspect` isn't set (default: false). |

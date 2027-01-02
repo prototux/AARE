@@ -24,6 +24,8 @@ data class VehicleOverride(
     val openServices: Set<String>? = null,
     /** Whether to send SETUP on the microphone channel when it opens (AARE's default: yes). */
     val micSetup: Boolean? = null,
+    /** Announce a voice session to the car while the phone's own apps use its microphone, as car apps do (AARE's default: no). */
+    val voiceSessionForPhoneApps: Boolean? = null,
     /** The only video resolutions to pick, as "800x480" (when the head unit offers one of them). */
     val videoResolutions: Set<String>? = null,
     /** Width / height of one of the car screen's pixels (see [PixelAspect]); 1 is square. */
@@ -123,6 +125,7 @@ data class VehicleOverride(
         skipServices = skipServices ?: base.skipServices,
         openServices = openServices ?: base.openServices,
         micSetup = micSetup ?: base.micSetup,
+        voiceSessionForPhoneApps = voiceSessionForPhoneApps ?: base.voiceSessionForPhoneApps,
         videoResolutions = videoResolutions ?: base.videoResolutions,
         pixelAspect = pixelAspect ?: base.pixelAspect,
         reportedPixelAspect = reportedPixelAspect ?: base.reportedPixelAspect,
@@ -161,6 +164,7 @@ data class VehicleOverride(
     override fun toString(): String = listOf(
         "dpi" to dpi, "widthMargin" to widthMargin, "heightMargin" to heightMargin, "maxHeight" to maxHeight,
         "prefer60fps" to prefer60fps, "skipServices" to skipServices, "openServices" to openServices, "micSetup" to micSetup,
+        "voiceSessionForPhoneApps" to voiceSessionForPhoneApps,
         "dropOverflow" to dropOverflow, "pairAgainWhenRunning" to pairAgainWhenRunning, "sensorChannelFirst" to sensorChannelFirst,
         "videoResolutions" to videoResolutions, "pixelAspect" to pixelAspect, "reportedPixelAspect" to reportedPixelAspect, "singleChannelCapture" to singleChannelCapture,
         "forceElectric" to forceElectric, "wifiMediaStartSilence" to wifiMediaStartSilence,
@@ -529,7 +533,7 @@ object VehicleOverrides {
                 dpi = int(a, "dpi"), widthMargin = int(a, "widthMargin"), heightMargin = int(a, "heightMargin"),
                 maxHeight = int(a, "maxHeight"), prefer60fps = bool(a, "prefer60fps"),
                 skipServices = strings(a, "skipServices"), openServices = strings(a, "openServices"),
-                micSetup = bool(a, "micSetup"), dropOverflow = bool(a, "dropOverflow"),
+                micSetup = bool(a, "micSetup"), voiceSessionForPhoneApps = bool(a, "voiceSessionForPhoneApps"), dropOverflow = bool(a, "dropOverflow"),
                 pairAgainWhenRunning = bool(a, "pairAgainWhenRunning"), sensorChannelFirst = bool(a, "sensorChannelFirst"),
                 videoResolutions = strings(a, "videoResolutions"),
                 pixelAspect = float(a, "pixelAspect"), reportedPixelAspect = bool(a, "reportedPixelAspect"),

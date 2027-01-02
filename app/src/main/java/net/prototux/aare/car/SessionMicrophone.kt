@@ -16,6 +16,8 @@ internal class SessionMicrophone(shared: SessionShared, private val pauses: Musi
         if (settings.sound.listenChime || !active) net.prototux.aare.tts.ListenTones.play(start = active)
         if (link.running) link.notices.listening(active)
         main.post { if (!closed) pauses.onCarMic(active) }
+    }, phoneAppsSession = { active ->
+        if (vehicleOverride?.voiceSessionForPhoneApps == true && link.running) link.notices.listening(active)
     })
     /** The car's mic for the phone's own apps (Settings.sound.carMicForPhoneApps); null when off or the car has none. */
     private var phoneAppsMic: CarMicForApps? = null

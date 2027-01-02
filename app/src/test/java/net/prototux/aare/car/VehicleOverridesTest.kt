@@ -295,6 +295,13 @@ class VehicleOverridesTest {
         assertEquals(null, VehicleOverride().askFocusForPrompts)
     }
 
+    @Test fun voiceSessionForPhoneAppsOnlyFromARule() {
+        val rule = VehicleOverrides.parse("""{"rules":[{"match":{"make":"Hyundai"},"apply":{"voiceSessionForPhoneApps":true}}]}""").single().override
+        assertEquals(true, rule.voiceSessionForPhoneApps)
+        assertEquals(true, VehicleOverride().over(rule).voiceSessionForPhoneApps)
+        assertEquals(null, VehicleOverride().voiceSessionForPhoneApps)
+    }
+
     @Test fun optInIsParsed() {
         val rules = VehicleOverrides.parse("""{"rules":[{"optIn":true,"match":{"make":"Ford"},"apply":{"dpi":1}},{"match":{"make":"Ford"},"apply":{"dpi":2}}]}""")
         assertEquals(listOf(true, false), rules.map { it.optIn })
