@@ -232,9 +232,9 @@ class CarRuntime(
 
     /** Opens [packageName]'s app on the car screen, as a tap on its message does; null if the car screen has none. */
     fun opener(packageName: String): (() -> Unit)? = controls.opener(packageName)
-    /** Keeps a notification (a message) for the notification centre. */
-    fun remember(title: String, text: String, icon: Bitmap?, actions: List<Pair<String, () -> Unit>>, source: String? = null, open: (() -> Unit)? = null) =
-        notices.remember(title, text, icon, actions, source, open)
+    /** Keeps a notification for the notification centre (see [CarNotices.remember]). */
+    fun remember(title: String, text: String, icon: Bitmap?, actions: List<Pair<String, () -> Unit>>, source: String? = null, open: (() -> Unit)? = null, message: Boolean = source != null) =
+        notices.remember(title, text, icon, actions, source, open, message)
     /** The phone notification [source] was read or removed: drop its entries from the notification centre. */
     fun forget(source: String) = notices.forget(source)
     fun notice(title: String, text: String, icon: Bitmap? = null, durationMs: Long = 4_000, actions: List<Pair<String, () -> Unit>> = emptyList(), message: Boolean = false, source: String? = null, open: (() -> Unit)? = null) =

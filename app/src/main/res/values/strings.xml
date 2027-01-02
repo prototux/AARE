@@ -830,6 +830,11 @@
     <string name="msg_toggle_read_aloud_title">Read messages aloud</string>
     <string name="msg_toggle_read_aloud_subtitle">Read each new message aloud as it arrives</string>
     <string name="msg_hint_apps">Messaging apps (WhatsApp, Signal, SMS…) also have their own page in the car\'s app list.</string>
+    <string name="notice_apps_title">Notifications from other apps</string>
+    <string name="notice_apps_subtitle">Smart home, parking, deliveries: pick the apps whose notifications show in the car, with their buttons. Their text also shows while driving.</string>
+    <string name="notice_apps_choose">Choose apps</string>
+    <string name="notice_apps_done">Done</string>
+    <string name="notice_button_failed">The app no longer takes that button</string>
     <string name="msg_section_while_driving">While driving</string>
     <string name="msg_toggle_dnd_title">Do Not Disturb</string>
     <string name="msg_toggle_dnd_subtitle">Silence the phone while connected; calls and priority conversations still come through</string>

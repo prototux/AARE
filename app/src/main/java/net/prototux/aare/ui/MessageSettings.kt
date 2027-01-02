@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,27 @@ import net.prototux.aare.Settings
 import net.prototux.aare.host.AndroidAutoApps
 import net.prototux.aare.host.PhoneApp
 import net.prototux.aare.permissions.Capability
+
+/** Other apps whose notifications show in the car: those picked, and all of them to pick from. */
+@Composable
+private fun NoticeApps(settings: Settings) {
+    val ctx = LocalContext.current
+    var picked by remember { mutableStateOf(settings.messages.noticeApps) }
+    var choosing by remember { mutableStateOf(false) }
+    val apps by produceState<List<LaunchableApp>?>(null) { value = withContext(Dispatchers.IO) { launchableApps(ctx) } }
+    Section(stringResource(R.string.notice_apps_title)) {
+        Text(stringResource(R.string.notice_apps_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val list = apps
+        if (choosing && list == null) Text(stringResource(R.string.setup_app_list_loading), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 12.dp))
+        list.orEmpty().filter { choosing || it.pkg in picked }.forEach { app ->
+            AppRow(app.icon, app.label, app.pkg, app.pkg in picked) { on ->
+                picked = if (on) picked + app.pkg else picked - app.pkg
+                settings.messages.noticeApps = picked
+            }
+        }
+        TextButton({ choosing = !choosing }) { Text(stringResource(if (choosing) R.string.notice_apps_done else R.string.notice_apps_choose)) }
+    }
+}
 
 @Composable
 internal fun MessageSettings(settings: Settings, refresh: Int) {
@@ -64,6 +86,7 @@ internal fun MessageSettings(settings: Settings, refresh: Int) {
         Text(stringResource(R.string.msg_hint_apps),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    NoticeApps(settings)
     Section(stringResource(R.string.msg_section_while_driving)) {
         Toggle(stringResource(R.string.msg_toggle_dnd_title), stringResource(R.string.msg_toggle_dnd_subtitle), dnd) {
             dnd = it; settings.messages.dndWhileDriving = it

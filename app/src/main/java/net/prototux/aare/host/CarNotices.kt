@@ -17,9 +17,9 @@ internal class CarNotices(shared: RuntimeShared) : RuntimePart(shared) {
     /** A key of its own for a notice shown with [CarNotice]. */
     fun newKey() = "n${++noticeSeq}"
 
-    /** Keeps a notification (a message) for the notification centre. */
-    fun remember(title: String, text: String, icon: Bitmap?, actions: List<Pair<String, () -> Unit>>, source: String? = null, open: (() -> Unit)? = null) {
-        ui.history.add(0, CarNotice("h${++noticeSeq}", title, text, icon, actions, message = source != null, source = source, open = open))
+    /** Keeps a notification for the notification centre. [message]: from a contact, so its text hides while driving. */
+    fun remember(title: String, text: String, icon: Bitmap?, actions: List<Pair<String, () -> Unit>>, source: String? = null, open: (() -> Unit)? = null, message: Boolean = source != null) {
+        ui.history.add(0, CarNotice("h${++noticeSeq}", title, text, icon, actions, message = message, source = source, open = open))
         while (ui.history.size > HISTORY_MAX) ui.history.removeAt(ui.history.lastIndex)
         if ((ui.screen as? CarScreen.App)?.appId != CarRuntime.NOTIFICATIONS_ID) ui.unseen++
     }
