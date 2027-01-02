@@ -101,18 +101,17 @@ private fun Ringing(call: CarCall, actions: CarActions, modifier: Modifier, stri
 
 @Composable
 private fun RowScope.RingingContent(call: CarCall, actions: CarActions, answer: FocusRequester) {
-        Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Text(call.name.take(1), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
-        Spacer(Modifier.width(20.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.phone_incoming_call), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(titleText(call.name, LocalCarSkin.current.capitals), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_decline), LocalCarColors.current.decline) { actions.endCall() }
-            if (Calls.canAnswer) RoundButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), LocalCarColors.current.accept, Modifier.focusRequester(answer)) { actions.answerCall() }
-        }
+    Box(Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        Text(call.name.take(1), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+    Spacer(Modifier.width(20.dp))
+    Column(Modifier.weight(1f)) {
+        Text(stringResource(R.string.phone_incoming_call), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(titleText(call.name, LocalCarSkin.current.capitals), style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (Calls.canEnd) RoundButton(Icons.Rounded.CallEnd, stringResource(R.string.phone_action_decline), LocalCarColors.current.decline) { actions.endCall() }
+        if (Calls.canAnswer) RoundButton(Icons.Rounded.Call, stringResource(R.string.phone_action_answer), LocalCarColors.current.accept, Modifier.focusRequester(answer)) { actions.answerCall() }
     }
 }
 

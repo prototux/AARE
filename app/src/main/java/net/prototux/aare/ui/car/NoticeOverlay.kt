@@ -85,23 +85,22 @@ internal fun NoticeOverlay(state: CarUiState, actions: CarActions, modifier: Mod
 /** Who and what, the notice's buttons and Dismiss, in the row of a banner or a strip. */
 @Composable
 private fun RowScope.NoticeContent(state: CarUiState, actions: CarActions, notice: CarNotice, textLines: Int) {
-        if (notice.icon != null) {
-            Image(notice.icon.asImageBitmap(), null, Modifier.size(56.dp).aspectRatio(1f).clip(CircleShape))
-            Spacer(Modifier.width(16.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(titleText(notice.title, LocalCarSkin.current.capitals), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // While driving a message shows who wrote, not what: it can be read aloud instead.
-            Text(if (state.drivingRestricted && notice.message) stringResource(R.string.notif_new_message_placeholder) else notice.text,
-                style = MaterialTheme.typography.bodyMedium, maxLines = textLines, overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        notice.actions.forEachIndexed { i, (label, run) ->
-            val button = Modifier.clip(MaterialTheme.shapes.medium).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp)
-            val icon = notice.actionIcons.getOrNull(i)
-            if (icon != null) Image(icon, null, button.size(32.dp))
-            else Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = button)
-        }
-        RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { actions.dismissNotice(notice) }
+    if (notice.icon != null) {
+        Image(notice.icon.asImageBitmap(), null, Modifier.size(56.dp).aspectRatio(1f).clip(CircleShape))
+        Spacer(Modifier.width(16.dp))
     }
+    Column(Modifier.weight(1f)) {
+        Text(titleText(notice.title, LocalCarSkin.current.capitals), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // While driving a message shows who wrote, not what: it can be read aloud instead.
+        Text(if (state.drivingRestricted && notice.message) stringResource(R.string.notif_new_message_placeholder) else notice.text,
+            style = MaterialTheme.typography.bodyMedium, maxLines = textLines, overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    notice.actions.forEachIndexed { i, (label, run) ->
+        val button = Modifier.clip(MaterialTheme.shapes.medium).carClickable(MaterialTheme.shapes.medium) { run(); actions.dismissNotice(notice) }.padding(16.dp)
+        val icon = notice.actionIcons.getOrNull(i)
+        if (icon != null) Image(icon, null, button.size(32.dp))
+        else Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = button)
+    }
+    RoundIcon(Icons.Rounded.Close, stringResource(R.string.common_dismiss), filled = false) { actions.dismissNotice(notice) }
 }
