@@ -188,6 +188,8 @@ data class CarThemeSpec(
     /** How its parts are drawn, by night and, unless [daySkin] says otherwise, by day. */
     val skin: CarSkin = CarSkin(),
     val daySkin: CarSkin = skin,
+    /** Arrangements of the cards it brings, offered beside the user's own; the first shows by default. None: the automatic one. */
+    val layouts: List<ThemeLayout> = emptyList(),
 )
 
 /**
