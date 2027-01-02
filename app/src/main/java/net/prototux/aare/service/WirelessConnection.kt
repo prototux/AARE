@@ -7,7 +7,6 @@ import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.prototux.aare.DiagAapLog
@@ -48,7 +47,7 @@ internal class WirelessSeries(
  * only lets foreground apps request Wi-Fi networks. A link that drops later is [ReconnectSeries]'s.
  */
 internal class WirelessConnection(
-    shared: ServiceShared,
+    private val shared: ServiceShared,
     private val current: CurrentSession,
     private val awake: ServiceWakeLocks,
     private val approval: CarWifiApproval,
@@ -79,11 +78,11 @@ internal class WirelessConnection(
             return
         }
         val series = protocols(CarProtocols(context).of(address)).prepare(adapter, device) ?: return
-        start(device, series, retryWhenNotReady)
+        start(adapter, device, series, retryWhenNotReady)
     }
 
     /** One wireless connection, with its retries. */
-    private fun start(device: BluetoothDevice, series: WirelessSeries, retryWhenNotReady: Boolean) {
+    private fun start(adapter: BluetoothAdapter, device: BluetoothDevice, series: WirelessSeries, retryWhenNotReady: Boolean) {
         val address = device.address
         if (series.missingPermissions.isNotEmpty()) {
             log("wireless: missing permissions ${series.missingPermissions.joinToString { it.substringAfterLast('.') }}")
@@ -95,6 +94,7 @@ internal class WirelessConnection(
         log("wireless: connecting to $address")
         state.update { it.copy(status = context.getString(R.string.notif_status_connecting_wirelessly)) }
         val lock = awake.connecting()
+        val profiles = CarProfiles(shared, device).also { it.open(adapter) }
         job = scope.launch {
             // Right after the Bluetooth link comes up some cars accept the connection but don't
             // start projecting yet (the Mach-E hangs up after a few silent seconds, #74); a
@@ -104,6 +104,8 @@ internal class WirelessConnection(
             while (true) {
                 lock.acquire(ServiceWakeLocks.CONNECTING_AWAKE_MS)
                 approval.newAttempt()
+                // Beside the dial, which doesn't wait for Android's answer.
+                scope.launch { log("wireless: dialling with ${CarProfile.describe(profiles.up())}") }
                 try {
                     series.connect()
                     lastFailure = null
@@ -133,7 +135,12 @@ internal class WirelessConnection(
                         is WirelessRetry.Step.RetryAfter -> {
                             retries++
                             log("wireless: the car isn't ready yet; trying again in ${step.waitMs / 1000} s ($retries/${step.budget})")
-                            delay(step.waitMs)
+                            // The car's hands-free or music coming up says more than any wait. That dial isn't counted,
+                            // so that none of the later ones is lost.
+                            if (profiles.arrives(step.waitMs)) {
+                                retries--
+                                log("wireless: the car's hands-free or music has connected, trying now")
+                            }
                             if (!current.running) continue
                             return@launch
                         }
@@ -149,7 +156,7 @@ internal class WirelessConnection(
                     }
                 }
             }
-        }.releasing(lock)
+        }.releasing(lock).also { it.invokeOnCompletion { profiles.close() } }
     }
 
     /** What the driver has to do when [e] is the car's setup certificate not being trusted (yet); null for any other failure. */

@@ -116,7 +116,9 @@ class ProjectionService : Service() {
         shared = ServiceShared(this, settings, main, scope, notifications, _state, ::scheduleIdleStop)
         consent = CaptureConsent(shared, goForeground = { goForeground(mediaProjection = true) }, onChanged = { current.session?.onCaptureConsentChanged() })
         current = CurrentSession(shared, media, consent, awake,
-            onStarting = { kind, peerKey -> button.letGo(); reconnects.onSessionStarting(kind, peerKey) }, onEnded = { session, end -> afterSession.onEnded(session, end) })
+            onStarting = { kind, peerKey -> CarArrival(this).over(); button.letGo(); reconnects.onSessionStarting(kind, peerKey) },
+            // Once more at the end: the car's Bluetooth may have come up during the session.
+            onEnded = { session, end -> CarArrival(this).over(); afterSession.onEnded(session, end) })
         val aap = AapStarter(shared, current, certs)
         usb = UsbConnection(shared, current, aap)
         server = HeadUnitServer(shared, current, aap)
@@ -145,8 +147,8 @@ class ProjectionService : Service() {
             ACTION_AUDIO_CONSENT -> IntentCompat.getParcelableExtra(intent, EXTRA_RESULT_DATA, Intent::class.java)
                 ?.let { consent.accept(intent.getIntExtra(EXTRA_RESULT_CODE, 0), it) }
             ACTION_DOWNLOAD_CERT -> downloads.start()
-            ACTION_STOP -> { stopEverything(); return START_NOT_STICKY }
-            ACTION_DISCONNECT -> disconnect()
+            ACTION_STOP -> { CarArrival(this).over(); stopEverything(); return START_NOT_STICKY }
+            ACTION_DISCONNECT -> { CarArrival(this).over(); disconnect() }
         }
         server.applySettings()
         // Nothing to do: go away (USB attach and the Bluetooth receiver start us again when needed).
