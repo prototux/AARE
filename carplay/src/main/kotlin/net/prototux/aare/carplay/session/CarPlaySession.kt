@@ -67,6 +67,11 @@ internal class CarPlaySession(
     private var screenTakenAt = 0L
     private var endsAt = NEVER
     private var accessory: AccessoryInside? = null
+    private var enabled: List<String> = emptyList()
+    /** The instrument cluster's screen, when the car has one and lets the phone draw on it. */
+    private var cluster: CarDisplay? = null
+    private var openClusterAt = NEVER
+    private var clusterAskedAt: Long? = null
     /** When to tell once more whose screen and sound it is. */
     private val tellAgainAt = ArrayDeque<Long>()
 
@@ -106,9 +111,10 @@ internal class CarPlaySession(
         if (now >= keyFrameAgainAt) { keyFrameAgainAt = NEVER; listener.onKeyFrameNeeded(cluster = false) }
         // Cars take a silent phone for one that left. The next one only after the answer to this.
         if (now >= statusAt) { statusAt = NEVER; control.ask("POST /feedback", now) { statusAt = this.now + STATUS_EVERY_MS } }
+        if (now >= openClusterAt) { openClusterAt = NEVER; cluster?.let(::openCluster) }
         if (tellAgainAt.firstOrNull()?.let { now >= it } == true) { tellAgainAt.removeFirst(); tellOwners("again") }
         val accessoryAt = accessory?.tick(now) ?: NEVER
-        return minOf(minOf(askInfoAt, keyFrameAgainAt, statusAt), minOf(endsAt, control.nextDue, events.nextDue), minOf(accessoryAt, tellAgainAt.firstOrNull() ?: NEVER))
+        return minOf(minOf(askInfoAt, keyFrameAgainAt, statusAt), minOf(endsAt, control.nextDue, events.nextDue), minOf(accessoryAt, tellAgainAt.firstOrNull() ?: NEVER, openClusterAt))
     }
 
     // ------------------------------------------------------------------ pairing
@@ -153,6 +159,7 @@ internal class CarPlaySession(
             stage = LinkStage.INTRODUCING
             val session = answer.content("the session")?.let(SessionSetup::session) ?: return@ask end("the car opened no session: ${answer.line}")
             listener.onNote("session open, both can: ${session.features.ifEmpty { listOf("nothing special") }.joinToString()}")
+            enabled = session.features
             opener.openEvents(session.eventPort, session.keepAlivePort)
         }
     }
@@ -183,7 +190,8 @@ internal class CarPlaySession(
             if (descriptor == null) listener.onNote("the car's control \"${input.name}\" can't be understood")
             descriptor?.let { input.id.toString() to InputDevice(it, screen.width, screen.height) }
         }.toMap()
-        listener.onCar(info, controls.values.toList())
+        cluster = info.cluster?.takeIf { CLUSTER_SCREEN in enabled && habits.cluster && !habits.beginsOnce }
+        listener.onCar(info, controls.values.toList(), cluster)
         tellOwners("start") { openScreen(screen) }
     }
 
@@ -192,7 +200,19 @@ internal class CarPlaySession(
         control.ask("SETUP /", now, SessionSetup.screen(screen, stream)) { answer ->
             val port = answer.content("its screen")?.let { SessionSetup.screenPort(screen, it) } ?: return@ask end("the car refused its screen: ${answer.line}")
             accessory?.screenIsSetUp(now)
-            opener.openScreen(screen, port, secret?.let { VideoMessages.encrypted(it, stream) } ?: VideoMessages.old(stream))
+            opener.openScreen(screen, port, pictures(stream))
+        }
+    }
+
+    private fun pictures(stream: Long) = secret?.let { VideoMessages.encrypted(it, stream) } ?: VideoMessages.old(stream)
+
+    /** A while after the main screen, so that a car that can't take it is found out. The session goes on without. */
+    private fun openCluster(screen: CarDisplay) {
+        val stream = SessionSetup.newStream(random)
+        clusterAskedAt = now
+        control.ask("SETUP /", now, SessionSetup.screen(screen, stream)) { answer ->
+            val port = answer.content("its cluster")?.let { SessionSetup.screenPort(screen, it) } ?: return@ask listener.onNote("the car refused its cluster: ${answer.line}")
+            control.ask("RECORD /", now) { opener.openScreen(screen, port, pictures(stream)) }
         }
     }
 
@@ -207,6 +227,7 @@ internal class CarPlaySession(
         stage = LinkStage.RUNNING
         statusAt = now + STATUS_EVERY_MS
         if (!habits.controlsAreOn) for (input in car.inputs) events.ask("POST /command", now, PhoneCommand.listenTo(input))
+        if (cluster != null) openClusterAt = now + CLUSTER_AFTER_MS
         listener.onRunning()
         music?.let(opener::openSound)
     }
@@ -371,6 +392,7 @@ internal class CarPlaySession(
             is CarCommand.Input -> input(command)
             is CarCommand.ShowPhone -> { takeBack(Resource.SCREEN, now); listener.onShowPhone(command.address) }
             // Before and after the press itself there's another one each.
+            is CarCommand.ShowSecond -> if (command.display == null || command.display == cluster?.id?.toString()) listener.onClusterShown(command.on)
             is CarCommand.Voice -> if (command.action == PRESSED) listener.onVoiceButton()
             is CarCommand.Night -> listener.onNight(command.on)
             is CarCommand.Limited -> listener.onLimited(command.on)
@@ -403,7 +425,7 @@ internal class CarPlaySession(
         if (stage == LinkStage.ENDED) return
         val during = stage
         stage = LinkStage.ENDED
-        listener.onEnded(SessionEnd(why, during, carSaidGoodbye, wanted, waitSeconds))
+        listener.onEnded(SessionEnd(why, during, carSaidGoodbye, wanted, waitSeconds, overCluster = !wanted && clusterAskedAt?.let { now - it < SOON_MS } == true))
     }
 
     /** What the car answered about [what], null when it said no or nothing readable. */
@@ -416,6 +438,9 @@ internal class CarPlaySession(
 
     private companion object {
         const val NEVER = Long.MAX_VALUE
+        const val CLUSTER_AFTER_MS = 2_000L
+        /** As long as a car gets to answer, and a bit. */
+        const val SOON_MS = 12_000L
         const val MOST_INFO_ASKS = 4
         const val INFO_AGAIN_MS = 500L
         const val STATUS_EVERY_MS = 1000L

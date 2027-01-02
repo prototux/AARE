@@ -29,6 +29,7 @@ import net.prototux.aare.link.CarOffer
 import net.prototux.aare.link.CarParts
 import net.prototux.aare.link.CarReadings
 import net.prototux.aare.link.CarSensor
+import net.prototux.aare.link.CarScreenListener
 import net.prototux.aare.link.CarSoundFocus
 import net.prototux.aare.link.CarTouchpad
 import net.prototux.aare.link.CarTouchscreen
@@ -38,6 +39,9 @@ import net.prototux.aare.link.HeadUnitIdentity
 import net.prototux.aare.link.LinkEnd
 import net.prototux.aare.link.LinkStage
 import net.prototux.aare.link.SoundFormat
+
+/** What a car may turn out not to take, see [CarPlayLink]. */
+enum class CarPart { MICROPHONE, CLUSTER }
 
 /** A connection over CarPlay to the car at [receiver], on its own Wi-Fi. */
 class CarPlayLink(
@@ -53,8 +57,8 @@ class CarPlayLink(
     private val soundThroughCar: () -> Boolean = { true },
     /** For a car that doesn't tell its name: what it's called over Bluetooth. */
     private val knownAs: String = "",
-    /** The car ended the session over its microphone. Keep that for [net.prototux.aare.carplay.session.SessionHabits.microphone]. */
-    private val onMicrophoneBreaks: () -> Unit = {},
+    /** The car ended the session over this part of it. Keep that for [net.prototux.aare.carplay.session.SessionHabits]. */
+    private val onBreaks: (CarPart) -> Unit = {},
 ) : CarLink {
     private val connection = CarPlayConnection(network, receiver, settings, Events())
 
@@ -68,6 +72,9 @@ class CarPlayLink(
     private var endedDuring = LinkStage.ANSWERING
     @Volatile private var parts: CarParts? = null
     private lateinit var screen: PlayScreen
+    private var cluster: PlayScreen? = null
+    private var clusterListener: CarScreenListener? = null
+    @Volatile private var clusterShown = false
     private var speakers: Map<SoundUse, PlaySpeaker> = emptyMap()
     private var microphone: PlayMicrophone? = null
     @Volatile private var phoneHasSound = true
@@ -111,7 +118,7 @@ class CarPlayLink(
     private inner class Events : ConnectionListener {
         override fun onPaired(car: PairedCar) { stage = LinkStage.SECURING; remember(car) }
 
-        override fun onCar(car: CarInfo, controls: List<InputDevice>) {
+        override fun onCar(car: CarInfo, controls: List<InputDevice>, cluster: CarDisplay?) {
             stage = LinkStage.OPENING
             val display = car.screen ?: return
             val its = listener.onCar(introduction(car))
@@ -120,9 +127,11 @@ class CarPlayLink(
             microphone = car.sound.input(SoundUse.ASSISTANT)?.sound?.takeIf { settings.habits.microphone }?.let { format ->
                 PlayMicrophone(format, ask = { connection.tell { openMicrophone(it) } }, leave = { connection.tell { closeMicrophone(it) } })
             }
+            this@CarPlayLink.cluster = cluster?.let { PlayScreen(it, takeIt = {}, leaveIt = {}) }
+            if (cluster != null) clusterListener = its.cluster()
             parts = its
             val input = Controls(controls, display)
-            its.onOffered(CarOffer(screen = screen, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null, microphone = microphone,
+            its.onOffered(CarOffer(screen = screen, cluster = this@CarPlayLink.cluster, speakers = speakers.values.toList(), controls = input, touch = input.touchscreen != null, microphone = microphone,
                 route = settings.accessory?.news?.guidance, media = settings.accessory?.news?.media))
             its.pickVideoCodec(listOf(screen.offer))
             its.screen.chooseOffer(listOf(screen.offer), emptyList())
@@ -133,7 +142,17 @@ class CarPlayLink(
             open = { connection.tell { openSound(use, it) } },
             close = { connection.tell { closeSound(use, it); lowerMusic(false, it) } })
 
-        override fun onScreen(display: CarDisplay, screen: ScreenSender) { this@CarPlayLink.screen.sender = screen }
+        override fun onScreen(display: CarDisplay, screen: ScreenSender) {
+            if (!display.cluster) { this@CarPlayLink.screen.sender = screen; return }
+            val (its, to) = (cluster ?: return) to (clusterListener ?: return)
+            screen.shown = clusterShown
+            its.sender = screen
+            its.focused = true
+            to.onVideoStart(its.offer)
+            to.onVideoFocus(true)
+        }
+
+        override fun onClusterShown(on: Boolean) { clusterShown = on; cluster?.sender?.shown = on }
 
         override fun onRunning() {
             stage = LinkStage.RUNNING
@@ -170,7 +189,7 @@ class CarPlayLink(
             listener.onSoundFocus(CarFocus(if (phone) FocusState.GAIN else if (forNow) FocusState.LOSS_TRANSIENT else FocusState.LOSS, unsolicited = true))
         }
 
-        override fun onKeyFrameNeeded(cluster: Boolean) { if (!cluster) parts?.screen?.onKeyFrameNeeded() }
+        override fun onKeyFrameNeeded(cluster: Boolean) { (if (cluster) clusterListener else parts?.screen)?.onKeyFrameNeeded() }
 
         override fun onInput(event: InputEvent) {
             val to = parts?.controls ?: return
@@ -189,10 +208,11 @@ class CarPlayLink(
         override fun onNote(line: String) = listener.onNote(line)
 
         override fun onEnded(end: SessionEnd) {
-            if (!end.wanted && microphone?.brokeTheSession == true) onMicrophoneBreaks()
+            if (!end.wanted && microphone?.brokeTheSession == true) onBreaks(CarPart.MICROPHONE)
+            if (end.overCluster) onBreaks(CarPart.CLUSTER)
             endedDuring = end.during
             stage = LinkStage.ENDED
-            if (parts != null) { screen.closingReport = screen.report(); screen.focused = false }
+            if (parts != null) { screen.closingReport = screen.report(); screen.focused = false; cluster?.focused = false }
             listener.onEnded(LinkEnd(end.why, error = if (end.wanted || end.carSaidGoodbye) null else IOException(end.why), during = end.during, carSaidGoodbye = end.carSaidGoodbye))
         }
     }

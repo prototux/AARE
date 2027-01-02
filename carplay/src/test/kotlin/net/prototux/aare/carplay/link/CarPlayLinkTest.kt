@@ -66,7 +66,12 @@ class CarPlayLinkTest {
             override fun onKeyFrameNeeded() = hears("key frame")
         }
         override fun pickVideoCodec(offers: List<VideoOffer>) = VideoCodecKind.H264
-        override fun cluster() = screen
+        override fun cluster() = object : CarScreenListener {
+            override fun chooseOffer(offers: List<VideoOffer>, preferred: List<Int>) = 0
+            override fun onVideoStart(offer: VideoOffer) = hears("cluster ${offer.width}x${offer.height}")
+            override fun onVideoFocus(projected: Boolean) = hears("cluster shown $projected")
+            override fun onKeyFrameNeeded() = hears("cluster key frame")
+        }
         override val speakers = object : CarSpeakerListener { override fun onReady(speaker: CarSpeaker) = hears("speaker ${speaker.stream}") }
         override val microphone = object : CarMicListener {
             override fun onMicOpened(ok: Boolean) = hears("microphone $ok")
@@ -98,10 +103,10 @@ class CarPlayLinkTest {
         override fun datagrams() = DatagramSocket()
     }
 
-    @Volatile private var broke = false
+    @Volatile private var broke: CarPart? = null
     private val link = CarPlayLink(network, Receiver(listOf(server.address), server.port), SessionSettings(
         PhoneDescription("Phone", "02:00:00:00:00:01", "02:00:00:00:00:02"), PhoneIdentity.new(), null, null, SessionHabits(), { throw IOException("no encoder here") }),
-        "02:00:00:00:00:03", listener, remember = { hears("remembered") }, onMicrophoneBreaks = { broke = true })
+        "02:00:00:00:00:03", listener, remember = { hears("remembered") }, onBreaks = { broke = it })
 
     @After
     fun close() = server.close()
@@ -145,6 +150,30 @@ class CarPlayLinkTest {
     }
 
     @Test
+    fun theCluster() {
+        server.car.enables = listOf("altScreen")
+        run()
+        val cluster = offer.cluster!!
+        expect("cluster 400x400", "cluster shown true")
+        // Nobody sees it yet: a whole picture every second, and nothing else.
+        expect("cluster key frame")
+        val part = byteArrayOf(0, 0, 0, 1, 0x41, 1, 2, 3)
+        fun send(bytes: ByteArray, whole: Boolean) = cluster.sendFrame(bytes, 0, bytes.size, 0, keyFrame = whole) {}
+        fun pictures() = server.cluster.count { it == 0 }
+        send(picture, true); send(part, false); send(picture, true)
+        until("two whole ones") { pictures() == 2 }
+        server.act { asks("showUI", mapOf("uuid" to "small")) }
+        until("a whole one is wanted at once") { heard.poll() == "cluster key frame" }
+        send(part, false); send(picture, true); send(part, false)
+        until("one whole and what follows it") { pictures() == 4 }
+        Thread.sleep(50); assertEquals(4, pictures())
+        // It breaks: the drive goes on.
+        server.closeCluster()
+        Thread.sleep(1_200)
+        assertEquals(LinkStage.RUNNING, link.stage); assertNull(broke)
+    }
+
+    @Test
     fun music() {
         run()
         val speaker = offer.speakers.single()
@@ -183,7 +212,7 @@ class CarPlayLinkTest {
         mic.closeMic()
         assertFalse(mic.open)
         link.stop(); expect("ended")
-        assertFalse(broke)
+        assertNull(broke)
     }
 
     @Test
@@ -192,7 +221,7 @@ class CarPlayLinkTest {
         offer.microphone!!.openMic()
         until("silence") { server.sound.size > 3 }
         server.hangUp(); expect("ended")
-        assertTrue(broke)
+        assertEquals(CarPart.MICROPHONE, broke)
     }
 
     @Test

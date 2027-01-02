@@ -125,13 +125,13 @@ internal class CarPlayConnection(
             read(socket, "the connection for the car's requests") { b, n -> session.events(b, 0, n, now()) }
         }
 
-        override fun openScreen(display: CarDisplay, port: Int, messages: VideoMessages) = connect("for the picture", port) { socket ->
+        override fun openScreen(display: CarDisplay, port: Int, messages: VideoMessages) = connect("for the picture", port, onLost(display)) { socket ->
             // What is on its way can't be dropped any more, so not much may be.
             socket.sendBufferSize = SCREEN_BUFFER
             lock.withLock {
                 if (ended) return@withLock
                 val screen = ScreenSender(socket, messages, display.width, display.height, car?.wantsVideoStats ?: false,
-                    onKeyFrameNeeded = { wish { if (!ended) listener.onKeyFrameNeeded(cluster = display.cluster) } }, onLost = ::lost)
+                    onKeyFrameNeeded = { wish { if (!ended) listener.onKeyFrameNeeded(cluster = display.cluster) } }, onLost = onLost(display))
                 open += Closeable(screen::close)
                 screen.start()
                 listener.onScreen(display, screen)
@@ -139,6 +139,9 @@ internal class CarPlayConnection(
                 changed.signalAll()
             }
         }
+
+        /** The session goes on without the cluster, but not without the main screen. */
+        private fun onLost(display: CarDisplay): (String) -> Unit = if (display.cluster) { why -> wish { if (!ended) listener.onNote("the car's cluster stays dark: $why") } } else ::lost
 
         override fun openSound(stream: SoundStream) {
             // Not every car sends its microphone to another port than the one it hears the phone from.
@@ -166,13 +169,13 @@ internal class CarPlayConnection(
     }
 
     private inner class Listener : SessionListener by listener {
-        override fun onCar(car: CarInfo, controls: List<InputDevice>) { this@CarPlayConnection.car = car; listener.onCar(car, controls) }
+        override fun onCar(car: CarInfo, controls: List<InputDevice>, cluster: CarDisplay?) { this@CarPlayConnection.car = car; listener.onCar(car, controls, cluster) }
         override fun onEnded(end: SessionEnd) = finish(end)
     }
 
     /** Connects to another of the car's ports and goes on with it there, without holding up who asked. */
-    private fun connect(why: String, port: Int, then: (Socket) -> Unit) = thread(name = "car-$port", isDaemon = true) {
-        try { then(keep(network.connect(address, port, CONNECT_MS))) } catch (e: IOException) { lost("no connection to the car $why: ${e.message}") }
+    private fun connect(why: String, port: Int, onLost: (String) -> Unit = ::lost, then: (Socket) -> Unit) = thread(name = "car-$port", isDaemon = true) {
+        try { then(keep(network.connect(address, port, CONNECT_MS))) } catch (e: IOException) { onLost("no connection to the car $why: ${e.message}") }
     }.let {}
 
     /** Closed at the end, or at once when that was already. */

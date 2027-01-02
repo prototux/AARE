@@ -18,6 +18,8 @@ data class SessionHabits(
     val controlsAreOn: Boolean = false,
     /** False when it dropped the whole session over its microphone before: it isn't asked again. */
     val microphone: Boolean = true,
+    /** The same for its instrument cluster's screen. */
+    val cluster: Boolean = true,
     val accessory: AccessoryStart = AccessoryStart.CAR,
 )
 
@@ -33,6 +35,8 @@ internal class SessionEnd(
     val wanted: Boolean = false,
     /** Trying again sooner would only make it worse. */
     val waitSeconds: Int = 0,
+    /** Just after the car was asked for its cluster's screen: the likely reason. */
+    val overCluster: Boolean = false,
 )
 
 /** What a [CarPlaySession] needs opened. It mustn't be held up, so connect on another thread. */
@@ -55,7 +59,7 @@ internal interface SessionOpener {
 internal interface SessionListener {
     /** The car is a new one, or had forgotten the phone: keep it in place of what was known. */
     fun onPaired(car: PairedCar)
-    fun onCar(car: CarInfo, controls: List<InputDevice>)
+    fun onCar(car: CarInfo, controls: List<InputDevice>, cluster: CarDisplay?)
     fun onRunning()
 
     /** The phone's picture is shown, or the car's own screen. Keep the connection for it alive either way. */
@@ -64,6 +68,8 @@ internal interface SessionListener {
     fun onSoundOwner(phone: Boolean, forNow: Boolean)
     /** The next picture must be a whole one, with its configuration ahead. */
     fun onKeyFrameNeeded(cluster: Boolean)
+    /** The car shows the cluster's picture, or stopped. Said at any time, also before there is one. */
+    fun onClusterShown(on: Boolean)
     /** [CarPlaySession.openSound] didn't work: the car has no format for it, or refused. */
     fun onNoSound(use: SoundUse, why: String)
     /** The stream for [use] is closed for now, as the car needs it for something else. Asked for again, it opens once that is over. */

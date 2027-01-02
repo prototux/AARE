@@ -2788,6 +2788,10 @@ of what that needs: the cipher came with Android 9, the key agreement with 13, a
   says so, and one that answers "not without pairing" is paired after all. Never one that was paired before or named its key over
   Bluetooth, or anyone on its Wi-Fi could take its place by calling itself old. Its pictures are still encrypted, with a key anyone can
   work out.
+- **The instrument cluster gets a screen of its own** when the car and the phone both say they can (`altScreen`): what AARE draws there
+  with any other protocol. Until the car says it shows it, it gets one whole picture a second, as one car never did and the map got slow
+  from drawing twice. It's asked for 2 s after the main screen runs, so that a car that ends the session over it is found out: it isn't
+  asked again until the next version of AARE. When only that screen breaks, the drive goes on without it.
 - **Music goes as AAC where the car has a stream of its own for it** (number 102), as plain sound otherwise. One car took plain music in
   the main stream, never played it and left after 6 s. Android's own encoder makes it (`AacEncoder`, 256 kbit/s), on the thread that sends
   the sound; prompts and the microphone stay plain, which needs no encoder and adds no delay.

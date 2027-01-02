@@ -15,7 +15,9 @@ import kotlin.concurrent.thread
 import net.prototux.aare.carplay.session.SessionCar
 
 /** The made-up car on real connections, on this computer only. */
-internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** Each message of the screen: its head and the rest. */ private val onScreen: (ByteArray, ByteArray) -> Unit = { _, _ -> }) : Closeable {
+internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0,
+    /** Each message of the cluster's screen, and of the main one: its head and the rest. */
+    private val onCluster: (ByteArray, ByteArray) -> Unit = { _, _ -> }, private val onScreen: (ByteArray, ByteArray) -> Unit = { _, _ -> }) : Closeable {
     val address: InetAddress = InetAddress.getByName("127.0.0.1")
     private val controls = ServerSocket(port, 5, address)
     private val events = ServerSocket(0, 5, address)
@@ -29,6 +31,8 @@ internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** 
     val signs = CopyOnWriteArrayList<Arrived>()
     /** The kinds of messages on the screen's connection. */
     val screen = CopyOnWriteArrayList<Int>()
+    val cluster = CopyOnWriteArrayList<Int>()
+    private val pictures = CopyOnWriteArrayList<Socket>()
 
     private val open = CopyOnWriteArrayList<Closeable>()
     private var control: Socket? = null
@@ -43,15 +47,20 @@ internal class CarServer(val car: SessionCar = SessionCar(), port: Int = 0, /** 
         car.keepAlivePort = collect(signs)
         accept(controls) { s -> control = s; pump(s) { car.hearsControl(it) } }
         accept(events) { s -> event = s; pump(s) { car.hearsEvents(it) } }
-        accept(screens) { s ->
-            val input = DataInputStream(s.getInputStream())
-            while (true) {
-                val head = ByteArray(128).also(input::readFully)
-                onScreen(head, ByteArray(ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(0)).also(input::readFully))
-                screen += head[4].toInt()
-            }
+        // The main screen's comes first.
+        accept(screens) { s -> pictures += s; if (pictures.size == 1) watch(s, screen, onScreen) else watch(s, cluster, onCluster) }
+    }
+
+    private fun watch(from: Socket, into: MutableList<Int>, each: (ByteArray, ByteArray) -> Unit) = quietly {
+        val input = DataInputStream(from.getInputStream())
+        while (true) {
+            val head = ByteArray(128).also(input::readFully)
+            each(head, ByteArray(ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).getInt(0)).also(input::readFully))
+            into += head[4].toInt()
         }
     }
+
+    fun closeCluster() = pictures[1].close()
 
     /** Something the car does by itself, and what it has to say then. */
     fun act(what: SessionCar.() -> Unit) = synchronized(car) { car.what(); flush() }

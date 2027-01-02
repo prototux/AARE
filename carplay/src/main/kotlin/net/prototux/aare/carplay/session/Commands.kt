@@ -9,6 +9,8 @@ internal sealed interface CarCommand {
     class Input(val device: String, val report: ByteArray) : CarCommand
     /** The car's user wants the phone's screen, perhaps a certain app's: "maps:", "nowplaying:". */
     class ShowPhone(val address: String?) : CarCommand
+    /** The car shows or hides what the phone draws for [display], which isn't the main screen. */
+    class ShowSecond(val display: String?, val on: Boolean) : CarCommand
     class Voice(val action: Int?) : CarCommand
     class Night(val on: Boolean) : CarCommand
     /** No keyboard and short lists: the car is moving. */
@@ -32,6 +34,7 @@ internal sealed interface CarCommand {
                 "forceKeyFrame" -> KeyFrame(text("uuid"))
                 "hidSendReport" -> bytes("hidReport")?.let { Input(text("uuid").orEmpty(), it) }
                 "requestUI" -> ShowPhone(text("url")?.ifBlank { null })
+                "showUI", "stopUI" -> ShowSecond(text("uuid"), on = name == "showUI")
                 "requestSiri" -> Voice(text("siriAction")?.toIntOrNull())
                 "setNightMode" -> flag("nightMode")?.let(::Night)
                 "setLimitedUI" -> flag("limitedUI")?.let(::Limited)
