@@ -3,7 +3,7 @@ syntax="proto2";
 package aap_protobuf.aaw;
 
 // AARE: aasdk named fields 1-4 unknown_value_a..d (required uint32/string). Names, types and fields
-// 5-7 are from open-headunit's wireless.proto and Gearhead (docs/research/gearhead-notes.md 3.2).
+// 5-7 are from open-headunit's wireless.proto, and from what phones send.
 // All optional and int32, wire-compatible with aasdk's uint32 for the values we send.
 message WifiVersionResponse {
   optional int32 major = 1;
@@ -16,8 +16,8 @@ message WifiVersionResponse {
   optional bytes setup_token = 7;
 }
 
-// AARE: fields 1-2 from open-headunit's wireless.proto, 3-4 from Gearhead's PhoneInfo
-// (docs/research/gearhead-notes.md 2.5). Google's receiver library calls field 1 instance_id: it is
+// AARE: fields 1-2 from open-headunit's wireless.proto, 3-4 from what phones send.
+// Google's receiver library calls field 1 instance_id: it is
 // the "mobile device ID" the receiver requires before it handles any phone message except pings and
 // version responses.
 message WppWifiDeviceInfo {

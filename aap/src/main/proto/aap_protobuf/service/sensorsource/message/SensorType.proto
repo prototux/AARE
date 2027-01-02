@@ -26,7 +26,7 @@ enum SensorType
     SENSOR_GYROSCOPE_DATA = 20;
     SENSOR_GPS_SATELLITE_DATA = 21;
     SENSOR_TOLL_CARD = 22;
-    // AARE: 23-26 from Gearhead (docs/research/gearhead-notes.md).
+    // AARE: 23-26 added, as phones know them.
     SENSOR_VEHICLE_ENERGY_MODEL_DATA = 23;
     SENSOR_TRAILER_DATA = 24;
     SENSOR_RAW_VEHICLE_ENERGY_MODEL = 25;

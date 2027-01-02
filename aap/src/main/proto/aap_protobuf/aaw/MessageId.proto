@@ -10,7 +10,7 @@ enum MessageId {
   WIFI_VERSION_RESPONSE = 5;
   WIFI_CONNECTION_STATUS = 6;
   WIFI_START_RESPONSE = 7;
-  // AARE: 8-11 from open-headunit's wireless.proto and Gearhead (docs/research/gearhead-notes.md 3.2).
+  // AARE: 8-11 from open-headunit's wireless.proto, and from what phones send.
   WIFI_PING_REQUEST = 8;
   WIFI_PING_RESPONSE = 9;
   WIFI_CONNECTION_REJECTION = 10;
