@@ -1171,6 +1171,8 @@
     <string name="notif_cert_expired_message">the head unit says AARE\'s certificate has expired: if it hasn\'t, the car\'s clock is ahead. Set the car\'s date and time, or get a newer certificate under Advanced, then reconnect</string>
     <string name="notif_replug">The car refused AARE\'s certificate. Unplug the cable and plug it in again.</string>
     <string name="notif_replug_download">The car refused AARE\'s certificate. Download the one it accepts, then unplug the cable and plug it in again.</string>
+    <string name="home_phone_address_text">The car didn\'t show AARE. Some cars wait until they know which phone is connected, and AARE needs the phone\'s Bluetooth address to tell them.</string>
+    <string name="home_phone_address_button">Enter the address</string>
     <string name="notif_phone_address_title">The car isn\'t showing AARE</string>
     <string name="notif_phone_address_text">Some cars wait until they know which phone is connected, and Android doesn\'t tell AARE the phone\'s Bluetooth address. Tap to enter it.</string>
     <string name="notif_car_nearby_title">Car nearby</string>

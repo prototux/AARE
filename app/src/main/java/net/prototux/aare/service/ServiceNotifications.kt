@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import net.prototux.aare.R
 import net.prototux.aare.link.UntrustedCar
 import net.prototux.aare.ui.MainActivity
@@ -133,8 +135,13 @@ internal class ServiceNotifications(
                 .setContentTitle(context.getString(R.string.notif_car_nearby_title)).setContentText(context.getString(R.string.notif_car_nearby_text)).setContentIntent(pi).setAutoCancel(true).build())
         }
 
+        private val _phoneAddressWanted = MutableStateFlow(false)
+        /** [askPhoneAddress] stands. Also for the home screen: Android folds AARE's notifications into one, and a tap on that only opens AARE. */
+        val phoneAddressWanted: StateFlow<Boolean> = _phoneAddressWanted
+
         /** The car doesn't show the picture and may be waiting to hear which phone this is: a tap opens the setting for it. */
         fun askPhoneAddress(context: Context) {
+            _phoneAddressWanted.value = true
             ensureChannel(context)
             val open = PendingIntent.getActivity(context, PHONE_ADDRESS_ID,
                 MainActivity.openSetting(context, Page.CARS, R.string.setup_bt_address_label), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -144,8 +151,10 @@ internal class ServiceNotifications(
                 .setStyle(Notification.BigTextStyle().bigText(text)).setContentIntent(open).setAutoCancel(true).build())
         }
 
-        fun phoneAddressNotNeeded(context: Context) =
+        fun phoneAddressNotNeeded(context: Context) {
+            _phoneAddressWanted.value = false
             context.getSystemService(NotificationManager::class.java).cancel(PHONE_ADDRESS_ID)
+        }
 
         /** Ensures [CHANNEL] and [CHANNEL_WAITING] exist: a no-op below Android 8, which has no notification channels. */
         fun ensureChannel(context: Context) {

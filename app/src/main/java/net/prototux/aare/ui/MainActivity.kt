@@ -69,10 +69,12 @@ import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.UpdateChecker
+import net.prototux.aare.car.PhoneBluetoothAddress
 import net.prototux.aare.cert.CertificateStore
 import net.prototux.aare.cert.CertificateUpdates
 import net.prototux.aare.privileged.Privileged
 import net.prototux.aare.service.ProjectionService
+import net.prototux.aare.service.ServiceNotifications
 import net.prototux.aare.ui.home.ConnectionNotes
 import net.prototux.aare.ui.home.HomeColumn
 import net.prototux.aare.ui.home.HomeScreen
@@ -190,7 +192,9 @@ private fun PhoneScreens(asked: Place?, onThere: () -> Unit) {
                 UpdateBanner()
                 CertificateExpiryBanner()
                 HomeScreen(settings, state, refresh, Modifier.weight(1f, fill = false), { refresh++ }) { at = Place(it) }
-                ConnectionNotes(state)
+                val askedForAddress by ServiceNotifications.phoneAddressWanted.collectAsState()
+                val addressKnown = remember(refresh) { PhoneBluetoothAddress.find(ctx, settings) != null }
+                ConnectionNotes(state, askedForAddress && !addressKnown) { at = Place(Page.CARS, setting = ctx.getString(R.string.setup_bt_address_label)) }
                 HomeTiles(tight) { at = if (it == null) Place(list = true) else Place(it) }
             }
         }
