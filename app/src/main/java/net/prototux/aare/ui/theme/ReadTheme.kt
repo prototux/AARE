@@ -93,7 +93,7 @@ private class ThemeParser {
         fun of(key: String) = read.color(o, key, at)
         return ThemeColors(
             background = of("background"), card = of("card"), text = of("text"), accent = of("accent"),
-            run = of("run"), warn = of("warn"), display = of("display"), line = of("line"), layoutIcon = layoutIcon(o, at),
+            run = of("run"), warn = of("warn"), display = of("display"), dial = of("dial"), dialInk = of("dialInk"), icon = of("icon"), line = of("line"), layoutIcon = layoutIcon(o, at),
         )
     }
 
@@ -123,7 +123,7 @@ private class ThemeParser {
             SkinPart.SKIN to setOf("font", "italic", "icons", "corners", "accent", "oneColor", "night"),
             SkinPart.LAYOUT to setOf("home", "layouts"), SkinPart.OPTIONS to emptySet(),
         )
-        val COLOR_KEYS = setOf("background", "card", "text", "accent", "run", "warn", "display", "line", "layoutIcon", "picture")
+        val COLOR_KEYS = setOf("background", "card", "text", "accent", "run", "warn", "display", "dial", "dialInk", "icon", "line", "layoutIcon", "picture")
     }
 }
 

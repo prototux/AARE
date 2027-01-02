@@ -13,10 +13,13 @@ internal data class ThemeColors(
     val card: Color? = null,
     val text: Color? = null,
     val accent: Color? = null,
-    /** See [CarColors.run], [CarColors.warn], [CarColors.display] and [CarColors.layoutIcon]. */
+    /** See the same names in [CarColors]. */
     val run: Color? = null,
     val warn: Color? = null,
     val display: Color? = null,
+    val dial: Color? = null,
+    val dialInk: Color? = null,
+    val icon: Color? = null,
     /** Lines around and between cards. */
     val line: Color? = null,
     val layoutIcon: LayoutIconColors? = null,
@@ -45,7 +48,9 @@ internal fun Painted.with(named: ThemeColors): Painted {
     val x = colors.copy(
         red = seen(colors.red), green = seen(colors.green), blue = seen(colors.blue), yellow = seen(colors.yellow),
         run = named.run ?: colors.run?.let(::seen), warn = named.warn ?: colors.warn?.let(::seen), display = named.display ?: colors.display?.let(::seen),
-        layoutIcon = named.layoutIcon ?: colors.layoutIcon,
+        // A dial of the base was drawn for the base's text.
+        dial = named.dial ?: colors.dial?.takeUnless { named.surfaces }, dialInk = named.dialInk ?: colors.dialInk?.takeUnless { named.surfaces || named.dial != null },
+        icon = named.icon ?: colors.icon?.let(::seen), layoutIcon = named.layoutIcon ?: colors.layoutIcon,
     )
     // The bar stands on the lowest surface and marks the open app in the accent or as running: those are seen on a card.
     if (named.surfaces && listOfNotNull(s.primary, x.run).any { contrast(it, ground) < ICON_CONTRAST }) s = s.copy(surfaceContainerLowest = card)

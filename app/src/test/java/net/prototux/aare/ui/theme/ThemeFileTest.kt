@@ -62,7 +62,7 @@ class ThemeFileTest {
         var file = ReadTheme.parse(fjord).file
         assertEquals(file, ReadTheme.parse(file.toJson().toString()).file)
         file = ThemeFile("All", "A", "CC0-1.0", 2, "retro", FontFace.MONO, true, IconShape.SQUARE, 0, "#FFB000", true,
-            night = ThemeColors(Color(0xFF000000), Color(0xFF101010), Color.White, Color.Yellow, Color.Green, Color.Red, Color.Cyan, Color.Gray, LayoutIconColors.of(Color.White)),
+            night = ThemeColors(Color(0xFF000000), Color(0xFF101010), Color.White, Color.Yellow, Color.Green, Color.Red, Color.Cyan, Color.Black, Color.White, Color.Magenta, Color.Gray, LayoutIconColors.of(Color.White)),
             day = ThemeColors(layoutIcon = LayoutIconColors(Color.Red, Color.Green, Color.Blue)), home = CarLayout.CLASSIC)
         for (key in SkinKeys.all) file = file.withAnother(key)
         assertEquals(SkinKeys.all.toSet(), file.choices.keys)
@@ -154,6 +154,13 @@ class ThemeFileTest {
         assertEquals("skin.day.text on skin.day.background: contrast 2.32 to 1, it needs 4.5 to 1", message)
         assertTrue(refused(theme(""""skin": {"night": {"accent": "#101818"}}""")).startsWith("skin.night.accent on skin.night.card: "))
         assertTrue(refused(theme(""""skin": {"night": {"display": "#101818"}}""")).startsWith("skin.night.display on skin.night.card: "))
+    }
+
+    @Test
+    fun aDialCanBeRead() {
+        val message = refused(theme(""""skin": {"night": {"dial": "#FFFFFF", "dialInk": "#DDDDDD"}}"""))
+        assertTrue(message, message.startsWith("skin.night.dialInk on skin.night.dial: "))
+        assertTrue(refused(theme(""""skin": {"night": {"dial": "#FFFFFF"}}""")).startsWith("skin.night.text on skin.night.dial: "))
     }
 
     @Test

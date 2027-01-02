@@ -61,7 +61,9 @@ private fun weakIn(night: Boolean, s: ColorScheme, x: CarColors, backdrop: List<
     for ((name, c) in listOf("red" to x.red, "green" to x.green, "blue" to x.blue, "yellow" to x.yellow)) {
         check("$name on background", c, s.background, ICON_CONTRAST)
     }
-    for ((name, c) in listOf("run" to x.run, "warn" to x.warn, "display" to x.display)) {
+    for ((name, c) in listOf("run" to x.run, "warn" to x.warn, "display" to x.display, "icon" to x.icon)) {
         if (c != null) check("$name on surfaceContainer", c, s.surfaceContainer, ICON_CONTRAST, name to "card")
     }
+    if (x.dial != null || x.dialInk != null) check("dialInk on dial", x.dialInk ?: s.onSurface, x.dial ?: s.surfaceContainerLowest, TEXT_CONTRAST,
+        (if (x.dialInk != null) "dialInk" else "text") to (if (x.dial != null) "dial" else "background"))
 }

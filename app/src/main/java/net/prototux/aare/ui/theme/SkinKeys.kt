@@ -41,6 +41,12 @@ internal value class SkinChoices private constructor(private val values: Map<Ski
     private fun <T : Any> put(key: SkinKey<T>, skin: CarSkin): CarSkin = get(key)?.let { key.set(skin, it) } ?: skin
 }
 
+/** [BarLook.voice] by name: one of the fills, or as the bar's form has it. */
+internal enum class VoiceFill(override val id: String, val fill: ButtonFill?) : SkinChoice {
+    BAR("bar", null), NONE("none", ButtonFill.NONE), FILLED("filled", ButtonFill.FILLED), OUTLINED("outlined", ButtonFill.OUTLINED),
+    GLOSS("gloss", ButtonFill.GLOSS), LIGHT("light", ButtonFill.LIGHT),
+}
+
 /** Every choice of a [CarSkin]. A name never changes once released. */
 internal object SkinKeys {
     private val list = ArrayList<SkinKey<*>>()
@@ -65,6 +71,8 @@ internal object SkinKeys {
     val bar = choice(SkinPart.LAYOUT, "bar", { it.bar.form }) { copy(bar = bar.copy(form = it)) }
     val place = choice(SkinPart.LAYOUT, "place", { it.bar.place }) { copy(bar = bar.copy(place = it)) }
     val barField = choice(SkinPart.LAYOUT, "barField", { it.bar.field }) { copy(bar = bar.copy(field = it)) }
+    val barVoice = choice(SkinPart.LAYOUT, "barVoice", { look -> VoiceFill.entries.first { it.fill == look.bar.voice } }) { copy(bar = bar.copy(voice = it.fill)) }
+    val barLine = key(SkinPart.LAYOUT, "barLine", SkinValues.Size(CardLook.MAX_LINE), { it.bar.line }) { copy(bar = bar.copy(line = it)) }
     val openApp = choice(SkinPart.LAYOUT, "openApp", { it.openApp }) { copy(openApp = it) }
     val map = choice(SkinPart.LAYOUT, "map", { it.map }) { copy(map = it) }
     val appList = choice(SkinPart.LAYOUT, "appList", { it.apps.form }) { copy(apps = apps.copy(form = it)) }

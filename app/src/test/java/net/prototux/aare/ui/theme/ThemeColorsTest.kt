@@ -28,10 +28,10 @@ class ThemeColorsTest {
 
     @Test
     fun namedColorsAreUsedAsTheyAre() {
-        val named = ThemeColors(Color(0xFF0A1418), Color(0xFF15262D), Color(0xFFE8F1F3), Color(0xFF8AD0E6), Color.Green, Color.Yellow, Color.Cyan, Color.Gray, LayoutIconColors.of(Color.White))
+        val named = ThemeColors(Color(0xFF0A1418), Color(0xFF15262D), Color(0xFFE8F1F3), Color(0xFF8AD0E6), Color.Green, Color.Yellow, Color.Cyan, Color.Black, Color.White, Color.Magenta, Color.Gray, LayoutIconColors.of(Color.White))
         val p = night.with(named)
         assertEquals(named, ThemeColors(p.scheme.background, p.scheme.surfaceContainer, p.scheme.onSurface, p.scheme.primary,
-            p.colors.run, p.colors.warn, p.colors.display, p.scheme.outline, p.colors.layoutIcon))
+            p.colors.run, p.colors.warn, p.colors.display, p.colors.dial, p.colors.dialInk, p.colors.icon, p.scheme.outline, p.colors.layoutIcon))
     }
 
     @Test

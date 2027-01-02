@@ -40,7 +40,7 @@ private fun colorsToJson(c: ThemeColors, picture: ByteArray?): JSONObject {
     val o = JSONObject()
     fun put(key: String, color: Color?) = o.putOpt(key, color?.toHex())
     put("background", c.background); put("card", c.card); put("text", c.text); put("accent", c.accent)
-    put("run", c.run); put("warn", c.warn); put("display", c.display); put("line", c.line)
+    put("run", c.run); put("warn", c.warn); put("display", c.display); put("dial", c.dial); put("dialInk", c.dialInk); put("icon", c.icon); put("line", c.line)
     c.layoutIcon?.let { o.put("layoutIcon", JSONObject().put("line", it.line.toHex()).put("map", it.map.toHex()).put("card", it.card.toHex())) }
     picture?.let { o.put("picture", "data:image/${pictureType(it)};base64,${encodeBase64(it)}") }
     return o
