@@ -35,6 +35,7 @@ import net.prototux.aare.carplay.accessory.AccessoryListener
 import net.prototux.aare.carplay.accessory.CarStart
 import net.prototux.aare.carplay.accessory.CarWifi
 import net.prototux.aare.carplay.accessory.PhoneAbout
+import net.prototux.aare.carplay.accessory.PhoneNews
 import net.prototux.aare.carplay.accessory.PhoneTime
 import net.prototux.aare.carplay.accessory.WifiSecurity
 import net.prototux.aare.carplay.link.CarPlayLink
@@ -89,11 +90,12 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
         private var on: NetworkInterface? = null
         /** Known once a session is made of it, before the car says who it is. */
         private var rules: (() -> SessionRules)? = null
+        private val news = PhoneNews()
 
         fun run(): Arrived {
             val socket = bluetooth()
             keep { socket.close() }
-            val accessory = AccessoryConnection(socket.inputStream, socket.outputStream, about(), ::time, { store.habits(it.key) }, Accessory(), SystemClock::elapsedRealtime)
+            val accessory = AccessoryConnection(socket.inputStream, socket.outputStream, about(), ::time, { store.habits(it.key) }, Accessory(), SystemClock::elapsedRealtime, news)
             keep(accessory::close)
             accessory.start(SPEAK_FIRST_MS)
             val its = (wifi.poll(WIFI_MS, TimeUnit.MILLISECONDS) ?: throw WirelessException("the car didn't tell its Wi-Fi")).getOrThrow()
@@ -149,7 +151,7 @@ internal class CarPlayWireless(context: Context, private val log: AapLog, privat
         private fun link(its: CarWifiNetwork, here: NetworkInterface, to: Receiver, listener: CarLinkListener) = CarPlayLink(its, to, SessionSettings(
             phone = PhoneDescription(options.phoneName, options.bluetoothAddress, wifiAddressFrom(here.inetAddresses.toList()) ?: NO_ADDRESS),
             identity = store.identity(), known = store.car(device.address), expectedKey = start?.publicKey, features = emptyList(), habits = store.sessionHabits(device.address),
-            accessory = AccessoryMemory(about(), ::time, { store.habits(it.key) }, { car, habits -> store.remember(car.key, habits) })),
+            accessory = AccessoryMemory(about(), ::time, { store.habits(it.key) }, { car, habits -> store.remember(car.key, habits) }, news)),
             bluetoothAddress = device.address, listener, remember = { store.remember(device.address, it) }, soundThroughCar = { rules?.invoke()?.soundThroughCar != false },
             knownAs = runCatching { device.name }.getOrNull().orEmpty(), onMicrophoneBreaks = { store.microphoneBreaks(device.address) })
 

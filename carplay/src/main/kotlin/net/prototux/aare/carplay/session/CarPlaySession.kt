@@ -333,6 +333,9 @@ internal class CarPlaySession(
             write = { control.ask("POST /command", now, PhoneCommand.accessory(it)) }).also { it.open(now) }
     }
 
+    /** What plays or where the phone guides has changed. */
+    fun tellNews(now: Long) { this.now = now; if (stage != LinkStage.ENDED) accessory?.tellNews(now) }
+
     /** The cars that leave without the link count the phone as there only when it also says again what it has. */
     private fun accessoryIsReady() {
         if (habits.accessory != AccessoryStart.PHONE) return

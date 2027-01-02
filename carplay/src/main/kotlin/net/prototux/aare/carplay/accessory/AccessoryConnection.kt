@@ -3,6 +3,8 @@ package net.prototux.aare.carplay.accessory
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
@@ -27,6 +29,7 @@ class AccessoryConnection(
     habitsOf: (AccessoryIdentity) -> AccessoryHabits,
     private val listener: AccessoryListener,
     private val clockMs: () -> Long,
+    news: PhoneNews = PhoneNews(),
 ) {
     private val lock = ReentrantLock()
     private val changed = lock.newCondition()
@@ -39,7 +42,11 @@ class AccessoryConnection(
         override fun onStart(start: CarStart) = listener.onStart(start)
         override fun onEnded(why: String) = end(why)
         override fun onNote(line: String) = listener.onNote(line)
-    }, write = { b -> try { output.write(b); output.flush() } catch (e: IOException) { end("writing to the car failed: ${e.message}") } })
+    }, write = { b -> try { output.write(b); output.flush() } catch (e: IOException) { end("writing to the car failed: ${e.message}") } }, news = news)
+
+    /** The app's threads bring the news, and mustn't wait for Bluetooth. */
+    private val messenger = Executors.newSingleThreadExecutor { thread(start = false, name = "accessory-news", isDaemon = true) { it.run() } }
+    private val reading = news.listen { try { messenger.execute { lock.withLock { if (!ended) { session.tellNews(clockMs()); changed.signalAll() } } } } catch (_: RejectedExecutionException) { /* it ended */ } }
 
     /** The car gets [patienceMs] to speak first. */
     fun start(patienceMs: Long) {
@@ -49,7 +56,7 @@ class AccessoryConnection(
     }
 
     /** Ends the link; the Bluetooth connection is the caller's to close, which also frees the reader. */
-    fun close() = lock.withLock { ended = true; session.close(); changed.signalAll() }
+    fun close() = lock.withLock { ended = true; reading.close(); messenger.shutdown(); session.close(); changed.signalAll() }
 
     private fun end(why: String) {
         if (ended) return

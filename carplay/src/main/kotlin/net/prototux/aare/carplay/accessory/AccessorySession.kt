@@ -19,6 +19,7 @@ internal class AccessorySession(
     write: (ByteArray) -> Unit,
     private val random: Random = Random.Default,
     private val place: AccessoryPlace = AccessoryPlace.BLUETOOTH,
+    news: PhoneNews = PhoneNews(),
 ) {
     interface Listener {
         fun onIdentity(car: AccessoryIdentity)
@@ -78,12 +79,18 @@ internal class AccessorySession(
 
     fun close() = link.close()
 
+    private val reports = CarReports(news) { id, fill -> say(id, fill = fill) }
+
+    /** There's something new in the phone's news. */
+    fun tellNews(now: Long) { this.now = now; if (link.isUp) reports.tell() }
+
     private fun say(id: Int, mayStayUnconfirmed: Boolean = false, fill: ControlMessage.Builder.() -> Unit = {}) =
         link.send(ControlMessage.of(id, fill), now, mayStayUnconfirmed)
 
     /** From the start, also when the car started the link over. */
     private fun identify() {
         authenticated = false; hasWifi = false
+        reports.forget()
         nextLengthAt = NEVER; greetAgainAt = NEVER; askWifiAgainAt = NEVER
         if (place != AccessoryPlace.SESSION_QUIET) say(Messages.START_IDENTIFICATION)
     }
@@ -113,7 +120,7 @@ internal class AccessorySession(
                 start.wifi?.let { if (!hasWifi) { hasWifi = true; listener.onWifi(it) } }
                 listener.onStart(start)
             }
-            else -> Unit
+            else -> if (place != AccessoryPlace.SESSION_QUIET) reports.take(m)
         }
     }
 
