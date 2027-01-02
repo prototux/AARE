@@ -31,14 +31,18 @@ internal fun RailButton(
     size: Dp = LocalCarDimens.current.touchTarget, iconSize: Dp = LocalCarDimens.current.iconSize,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
-) {
+) = RailButton(selected, size, onLongClick, onClick) { tint -> Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(iconSize)) }
+
+/** A rail button with a [picture] of its own, drawn in the colour it's given. */
+@Composable
+internal fun RailButton(selected: Boolean, size: Dp, onLongClick: (() -> Unit)?, onClick: () -> Unit, picture: @Composable (Color) -> Unit) {
     val bg = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
     val fg = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
         Modifier.size(size).clip(MaterialTheme.shapes.medium).background(bg).carClickable(MaterialTheme.shapes.medium, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(iconSize))
+        picture(fg)
     }
 }
 

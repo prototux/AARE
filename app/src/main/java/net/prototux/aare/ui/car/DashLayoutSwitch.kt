@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -104,6 +103,12 @@ internal fun CarUiState.pickableDashLayouts(): List<NamedDashLayout> {
 
 /** The layout the dashboard shows now: a saved one's id, or null for Automatic. */
 internal fun CarUiState.activeDashLayoutId(): String? = shownDashLayout?.id
+
+/** The layout on the dashboard now, the one being tried while the shelf is open. Null: the automatic one, not worked out yet. */
+internal fun CarUiState.dashLayoutOnScreen(): DashNode? {
+    val id = if (layoutShelfOpen) layoutPreviewId else activeDashLayoutId()
+    return if (id == null) automaticDashLayout else savedDashLayouts().firstOrNull { it.id == id }?.root
+}
 
 /**
  * What the shelf and "Next layout" go through, in order: Automatic (null), always, so the way back
@@ -387,7 +392,7 @@ private fun ShelfContent(state: CarUiState, actions: CarActions, widthDp: Float,
  * with a dot per layout. While it shows, a turn switches on and a press or Back hides it.
  */
 @Composable
-internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions) {
+internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions, ratio: Float) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(state.layoutNameUntil) {
         val left = state.layoutNameUntil - SystemClock.uptimeMillis()
@@ -421,7 +426,7 @@ internal fun BoxScope.DashLayoutName(state: CarUiState, actions: CarActions) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Dashboard, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                DashLayoutIcon(state, ratio, 24.dp, MaterialTheme.colorScheme.onPrimaryContainer, label = null)
             }
             Spacer(Modifier.width(14.dp))
             Text(name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

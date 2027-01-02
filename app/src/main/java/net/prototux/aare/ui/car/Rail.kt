@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.MusicNote
@@ -100,7 +99,8 @@ private fun RailContent(state: CarUiState, actions: CarActions, horizontal: Bool
     }
     val mic: @Composable () -> Unit = { MicButton(state.listening, touch, iconSize, stop = state.voiceButtonIsStop) { actions.assistant() } }
     val layouts: @Composable () -> Unit = {
-        RailButton(Icons.Rounded.Dashboard, stringResource(R.string.rail_button_layouts), false, touch, iconSize) { state.layoutSwitchPressed(actions) }
+        val label = stringResource(R.string.rail_button_layouts)
+        RailButton(false, touch, null, { state.layoutSwitchPressed(actions) }) { tint -> DashLayoutIcon(state, area.width / area.height, iconSize, tint, label) }
     }
     // The driver's end, the corner first. Each button past the two the bar is made for takes its room from the rest, one fewer leaves it.
     val ends = state.railButtons.forDisplay(canPickLayout = state.canPickDashLayout(), stopNeeded = state.voiceButtonIsStop)

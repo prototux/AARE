@@ -1325,6 +1325,23 @@ class DashLayoutTest {
     }
 
     @Test
+    fun theLayoutsButtonShowsTheLayoutOnScreenOrTheOneTried() {
+        val saved = DashNode.Leaf("map", DashCard.MAP.id)
+        val state = carWithLayouts(NamedDashLayout("a", "A", saved))
+        // Before the first dashboard nothing is known of the automatic layout.
+        assertNull(state.dashLayoutOnScreen())
+        val automatic = DashNode.Leaf("music", DashCard.MEDIA.id)
+        state.automaticDashLayout = automatic
+        assertEquals(automatic, state.dashLayoutOnScreen())
+        state.layoutPickerOpen = true
+        state.layoutPreviewId = "a"
+        assertEquals(saved, state.dashLayoutOnScreen())
+        // On another screen nothing is being tried.
+        state.screen = CarScreen.Launcher
+        assertEquals(automatic, state.dashLayoutOnScreen())
+    }
+
+    @Test
     fun homeOnTheDashboardIsTheLayoutSwitchAndPutsTheLayoutBack() {
         val state = carWithLayouts(NamedDashLayout("a", "A", DashNode.Leaf("map", DashCard.MAP.id)))
         val fake = SwitchActions(state)
